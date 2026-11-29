@@ -1,6 +1,7 @@
 import { PLAYER_SPEED } from "../config/settings.js";
 import { SKINS, DEATH_FRAME_TIME, SPRITE_TOP } from "../config/skins.js";
 import { overlaps } from "../core/utils.js";
+import Dust from "./Dust.js";
 
 // settori di 60° attorno al player, da atan2 (level_base.py handle_player_input)
 const SECTORS = ["left_up", "up", "right_up", "right", "down", "left"];
@@ -25,6 +26,20 @@ export default class Player {
     this.frameTimer = 0;
     this.verso = 1; // 1 avanti, -1 indietro (cammina all'indietro se mira dietro di sé)
     this.sync();
+
+    // polvere sotto i piedi: legge lo spostamento reale a ogni fotogramma, quindi vale anche
+    // per i giocatori remoti (mossi dagli snapshot del server) e per ogni velocita'
+    this.dust = new Dust(scene, this);
+    const onUpdate = (time, delta) => {
+      if (!this.sprite.active) { off(); return; } // player distrutto (es. avversario uscito)
+      this.dust.update(Math.min(delta / 1000, 0.05));
+    };
+    const off = () => {
+      scene.events.off("update", onUpdate);
+      scene.events.off("shutdown", off);
+    };
+    scene.events.on("update", onUpdate);
+    scene.events.once("shutdown", off);
   }
 
   get center() {

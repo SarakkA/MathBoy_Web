@@ -14,14 +14,15 @@ const WORLD_LABELS = {
   EXTRA: "stats.extra_modes",
 };
 
-// tempi della comparsa (s dall'apertura della schermata)
-const TITLE_IN = 0.55;     // il titolo cade dall'alto e rimbalza
-const ROW_START = 0.75;    // prima statistica
-const ROW_GAP = 0.42;      // tra una statistica e la successiva
-const ROW_IN = 0.3;        // scivola dentro da destra
-const COUNT_TIME = 0.5;    // il numero conta da 0 al valore
-const STAMP_IN = 0.22;     // il timbro del voto cala sul foglio
-const AFTER = 0.35;        // pausa prima di record / sblocco e poi dei bottoni
+// tempi della comparsa (s dall'apertura della schermata): con calma, si devono poter leggere
+const TITLE_IN = 0.8;      // il titolo cade dall'alto e rimbalza
+const ROW_START = 1.4;     // prima statistica
+const ROW_GAP = 1.1;       // tra una statistica e la successiva
+const ROW_IN = 0.5;        // scivola dentro da destra
+const COUNT_TIME = 0.9;    // il numero conta da 0 al valore
+const STAMP_DELAY = 0.6;   // pausa prima del timbro del voto
+const STAMP_IN = 0.25;     // il timbro cala sul foglio (veloce: e' un colpo)
+const AFTER = 0.8;         // pausa prima di record / sblocco e poi dei bottoni
 
 const TITLE_Y = 46;
 const ROW_Y0 = 108;
@@ -104,7 +105,7 @@ export default class StatsScene extends Phaser.Scene {
       const value = this.add.bitmapText(0, 5, "gold32", String(r.grade)).setOrigin(0.5).setTint(color);
       const valueShadow = this.add.bitmapText(2, 7, "gold32", String(r.grade)).setOrigin(0.5).setTint(0x000000).setAlpha(0.5);
       this.stamp = {
-        start: tNext + 0.1,
+        start: tNext + STAMP_DELAY,
         landed: false,
         obj: this.add.container(W / 2 + 135, ROW_Y0 + 32, [ring, label, valueShadow, value]).setAlpha(0).setAngle(-10),
       };
