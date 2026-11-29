@@ -1,5 +1,5 @@
 // Profilo del giocatore salvato nel browser: nome, personaggio, mondi sbloccati, monete totali,
-// record del Survivor. Nel gioco desktop queste cose stanno in memoria (game_manager.py:
+// record di Survivor, Parametrico e 1 Minuto. Nel gioco desktop queste cose stanno in memoria (game_manager.py:
 // player_name, player_skin, unlocked_modes, total_score, records) e si perdono chiudendo il gioco.
 //
 // ?unlock=all nell'indirizzo sblocca tutti i mondi (comodo per i test).
@@ -11,7 +11,7 @@ const STORY = ["Z", "Q", "ZX", "QX", "EQ"];
 // Rimettere a false per tornare alla progressione normale (Z -> Q -> ... -> EXTRA).
 export const UNLOCK_EVERYTHING = true;
 
-const DEFAULT = { name: "", skin: 0, unlocked: { Z: true }, totalScore: 0, records: { survivor: 0, parametric: 0 } };
+const DEFAULT = { name: "", skin: 0, unlocked: { Z: true }, totalScore: 0, records: { survivor: 0, parametric: 0, oneMinute: 0 } };
 
 let profile = load();
 
@@ -67,16 +67,36 @@ export function completeWorld(nextWorld, coins) {
   return newly;
 }
 
-/** fine del Parametrico: somma le monete e tiene il punteggio piu' alto (add_record_letterale) */
-export function addParametricResult(coins) {
-  profile.totalScore += coins;
-  profile.records.parametric = Math.max(profile.records.parametric || 0, coins);
-  save();
+/** tiene il valore piu' alto per un record; true se e' un record nuovo (e non zero) */
+function setRecord(key, value) {
+  const old = profile.records[key] || 0;
+  profile.records[key] = Math.max(old, value);
+  return value > old;
 }
 
-/** fine del Survivor: somma le monete e tiene il livello piu' alto (add_record_survivor) */
+/** fine del Parametrico: somma le monete e tiene il punteggio piu' alto (add_record_letterale).
+ *  Ritorna true se e' un record nuovo. */
+export function addParametricResult(coins) {
+  profile.totalScore += coins;
+  const isRecord = setRecord("parametric", coins);
+  save();
+  return isRecord;
+}
+
+/** fine del Survivor: somma le monete e tiene il livello piu' alto (add_record_survivor).
+ *  Ritorna true se e' un record nuovo. */
 export function addSurvivorResult(coins, level) {
   profile.totalScore += coins;
-  profile.records.survivor = Math.max(profile.records.survivor, level);
+  const isRecord = setRecord("survivor", level);
   save();
+  return isRecord;
+}
+
+/** fine del 1 Minuto: come il desktop le equazioni risolte si sommano alle monete totali,
+ *  e si tiene il punteggio piu' alto (add_record_one_minute). Ritorna true se e' un record nuovo. */
+export function addOneMinuteResult(kills) {
+  profile.totalScore += kills;
+  const isRecord = setRecord("oneMinute", kills);
+  save();
+  return isRecord;
 }

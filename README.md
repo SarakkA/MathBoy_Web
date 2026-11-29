@@ -12,8 +12,10 @@ Non c'è nessun build step e nessuna dipendenza da installare: sono moduli JavaS
 - baule e dialoghi, armi che si sbloccano, monete, vite, statistiche e sblocco del mondo successivo;
 - modalità **Survivor**: ondate infinite, boss-equazione con minion, carte potenziamento a ogni livello, pozioni ghiaccio / elettrico / fuoco;
 - modalità **Parametrico**: equazioni con i parametri a e b che cadono dall'alto, munizioni a, b, −1, 2; si perde una vita se toccano la striscia rossa;
+- modalità **1 Minuto**: 60 secondi per risolvere più equazioni possibile; ogni equazione risolta viene sostituita da una nuova nello stesso punto;
 - **multiplayer online**, Sfida (versus) e Coop, sullo stesso server del gioco desktop: chi gioca dal browser e chi dal .exe finiscono nelle stesse partite;
-- **classifiche online**, le stesse del gioco desktop (Firestore): Survivor e Parametrico inviano il punteggio a fine partita; la schermata mostra anche campagna e 1 Minuto giocati dal .exe;
+- **classifiche online**, le stesse del gioco desktop (Firestore): campagna (con precisione e voto), Survivor, Parametrico e 1 Minuto inviano il punteggio a fine partita;
+- **schermata di fine partita** animata: le statistiche compaiono una alla volta e i numeri contano fino al valore, timbro del voto, record, posizione in classifica e bottone per aprire la classifica della modalità;
 - pagina dei **crediti**.
 
 Per ora è tutto già sbloccato, per poter provare subito ogni modalità: `UNLOCK_EVERYTHING` in `src/core/profile.js` (rimettere a `false` per tornare alla progressione normale).
@@ -31,7 +33,8 @@ Si gioca su https://sarakka.github.io/MathBoy_Web/.
 | rotella | cambia numero |
 | E | apre il baule e chiude i dialoghi |
 | F3 | mostra/nasconde FPS e renderer (WebGL/Canvas) |
-| R | continua (game over / fine mondo: si torna al menu) |
+| R | continua (game over: si torna al menu) |
+| click / tasto (fine partita) | mostra subito tutte le statistiche; poi R, Invio o ESC tornano al menu |
 | T tenuto premuto 2 s (menu) | sblocca tutti i mondi, come nel gioco desktop |
 | ESC (crediti, coda online) | torna al menu |
 | ESC o bottone pausa in alto a destra (in partita) | "Tornare al menu?" in ogni modalità: da soli la partita si ferma, online no |
@@ -102,6 +105,7 @@ src/
   core/
     input.js             input unico: tastiera+mouse o touch, la scena riceve solo le azioni
     run.js               dati della partita (HP, vite, armi, monete; nel Survivor anche i potenziamenti)
+    grade.js             precisione e voto di fine mondo
     profile.js           profilo salvato nel browser: nome, personaggio, mondi sbloccati, record
   net/
     connection.js        connessione WebSocket al server online, coda dei messaggi, ping
@@ -114,6 +118,7 @@ src/
     generators.js        formule dei nemici per tipo e livello
     symbolic.js          Parametrico: equazioni con a e b (forma iniziale come sympy, poi cancel)
     sympyParse.js        legge le formule che manda il server online
+    bulletCost.js        colpi minimi per risolvere un nemico (per la precisione)
   scenes/
     BootScene.js         caricamento degli asset
     IntroScene.js        titolo, nome, scelta del personaggio
@@ -122,17 +127,19 @@ src/
     LevelScene.js        una stanza qualsiasi di un mondo (porta, baule, tutorial)
     SurvivorScene.js     modalità Survivor
     ParametricScene.js   modalità Parametrico
+    OneMinuteScene.js    modalità 1 Minuto
     OnlineLobbyScene.js  coda online: connessione, nomi, attesa degli altri giocatori
     NetMatchScene.js     parte comune delle partite online (predizione, snapshot, proiettili, timer)
     VersusScene.js       Sfida online: equazione sopra ogni giocatore, forzieri, power-up
     CoopScene.js         Coop online: ondate condivise, ruoli + × / − ÷, rianimazione
-    StatsScene.js        riepilogo di fine mondo o di fine Survivor
+    StatsScene.js        riepilogo animato di fine partita (tutte le modalità), invio alla classifica
     CreditsScene.js      crediti
   entities/              Player, Bullet, Coin, Chest, Door, Potion, enemies/MathEnemy (numero, polinomio o equazione)
-  ui/                    Hud, DialogBox, TouchControls, UpgradeOverlay, mathText, menuBackground, weaponIcon, floatingReward
+  ui/                    Hud, DialogBox, TouchControls, UpgradeOverlay, mathText, menuBackground, weaponIcon, floatingReward, floaters
 tests/algebra.mjs        test del motore algebrico: node tests/algebra.mjs
 tests/parametric.mjs     test del Parametrico contro 120 casi calcolati con sympy: node tests/parametric.mjs
 tests/sympyParse.mjs     test del parser delle formule del server online: node tests/sympyParse.mjs
+tests/bulletCost.mjs     test dei colpi minimi contro 1000 casi calcolati con bullet_cost.py: node tests/bulletCost.mjs
 ```
 
 **Corrispondenza con il Python:**
@@ -145,6 +152,9 @@ tests/sympyParse.mjs     test del parser delle formule del server online: node t
 | `survivor_state.py`, `upgrade_overlay.py`, `upgrade_speed.py`, `potion.py` | `scenes/SurvivorScene.js`, `config/survivor.js`, `ui/UpgradeOverlay.js`, `entities/Potion.js` |
 | `credits_state.py`, `utils/floaters.py` | `scenes/CreditsScene.js` |
 | `letterale_state.py`, `enemy_parametric.py` | `scenes/ParametricScene.js`, `math/symbolic.js` |
+| `one_minute_state.py` | `scenes/OneMinuteScene.js` |
+| `utils/bullet_cost.py`, `game_manager.py` `compute_accuracy` / `compute_grade` | `math/bulletCost.js`, `core/grade.js` |
+| `utils/floaters.py` | `ui/floaters.js` |
 | `online_state.py`, `lobby_state.py` | `scenes/OnlineLobbyScene.js`, `net/connection.js` |
 | `multiplayer_state3.py`, `enemy_1v1.py`, `versus_chest.py` | `scenes/NetMatchScene.js`, `scenes/VersusScene.js` |
 | `multiplayer_coop_state.py` | `scenes/CoopScene.js` |
@@ -179,14 +189,14 @@ Il nemico (`MathEnemy`) non sa che formula ha: chiama solo queste tre funzioni. 
 
 ## Roadmap (indicativa)
 
-1. ~~Mondo Z~~, ~~intro e menu~~, ~~Mondo Q~~, ~~Z[x], Q[x] ed Eqz con il motore algebrico~~, ~~Survivor~~, ~~crediti~~, ~~Parametrico~~, ~~multiplayer online~~.
+1. ~~Mondo Z~~, ~~intro e menu~~, ~~Mondo Q~~, ~~Z[x], Q[x] ed Eqz con il motore algebrico~~, ~~Survivor~~, ~~crediti~~, ~~Parametrico~~, ~~multiplayer online~~, ~~1 Minuto~~, ~~precisione, voto e classifica della campagna~~.
 2. Musica (pesa: va scelto se e come caricarla senza rallentare l'avvio).
-3. Modalità 1 Minuto, che usa gli stessi nemici-formula.
-4. Statistiche complete (precisione, voto), poi invio dei punteggi della campagna alla classifica (le regole di Firestore richiedono `accuracy` e `grade`).
 
 ## Classifiche online
 
 `src/net/leaderboard.js` parla con Firestore via REST (niente SDK, niente CDN): raccolta `scores`, la stessa che usa il desktop (`src/utils/firebase.py`). I nomi delle modalità su Firestore (`"Survivor"`, `"Letterale"`, `"Mondo Z"`…) sono condivisi col desktop e non vanno tradotti.
+
+**Provando in locale (`localhost`) i punteggi non vengono inviati**, per non riempire la classifica vera di partite di prova: la schermata finale lo scrive in piccolo, e la console del browser mostra cosa sarebbe stato inviato. La lettura funziona (classifiche e posizione). Per inviarli lo stesso: `?rank=send` nell'indirizzo.
 
 Chi può scrivere cosa lo decidono le regole in `tools/firestore.rules` del progetto Python: solo aggiunte, campi e limiti controllati. Vanno pubblicate dalla console Firebase prima di mettere online questa versione. Il punteggio lo calcola comunque il browser: un punteggio falso ma plausibile resta possibile, e i nomi offensivi si cancellano a mano dalla console.
 

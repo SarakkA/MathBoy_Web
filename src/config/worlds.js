@@ -116,5 +116,6 @@ export const ALL_MAPS = [
   "survivor_map",
   "Letterale_map",   // Parametrico
   "multiplayer_map", // versus e coop online
+  "Freestyle_map",   // 1 Minuto
   "menu_map",
 ];

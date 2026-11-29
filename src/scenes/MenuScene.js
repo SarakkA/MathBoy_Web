@@ -14,7 +14,7 @@ const SPACING_Y = 40;
 const START_Y = H / 2;
 // modalita' extra del desktop: scene = scena gia' portata sul web, null = ancora da portare
 const EXTRA_ROW = [
-  { label: "menu.btn.one_minute", scene: null },
+  { label: "menu.btn.one_minute", scene: "OneMinute" },
   { label: "Survivor", scene: "Survivor" },
   { label: "MultiPlayer", scene: "MP" },     // apre la scelta Sfida / Coop online
   { label: "menu.btn.literal", scene: "Parametric" },

@@ -29,6 +29,12 @@ export function shadedBall(scene, key, radius, color) {
   return key;
 }
 
+/** "M:SS", anche oltre l'ora (draw_utils.py format_duration) */
+export function formatDuration(seconds) {
+  const s = Math.floor(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 /** Testo bitmap con ombra spostata di 1px, come render_text_shadow. */
 export function shadowText(scene, x, y, font, text, color = 0xffffff) {
   const shadow = scene.add.bitmapText(x + 1, y + 1, font, text).setTint(0x191919);

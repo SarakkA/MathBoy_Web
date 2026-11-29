@@ -18,6 +18,7 @@ export default class MathEnemy {
     this.x = x;
     this.y = y;
     this.expr = expr;
+    this.startExpr = expr; // formula di partenza: per i colpi minimi della precisione
     this.solveDelay = solveDelay;
     this.solved = false;
     this.solveTimer = null;

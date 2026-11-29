@@ -31,6 +31,7 @@ export default class IntroScene extends Phaser.Scene {
     this.bg = new MenuBackground(this);
     this.bg.setTitleAlpha(0);
     this.cameras.main.fadeIn(2000);
+    this.input.setDefaultCursor("default"); // il canvas parte senza cursore (index.html)
     this.input.keyboard.clearCaptures(); // i tasti del livello non devono bloccare la digitazione
     this.blip = this.sound.add("blip_sfx", { volume: 0.25 });
 

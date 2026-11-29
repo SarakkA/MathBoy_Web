@@ -3,6 +3,7 @@ import { overlaps } from "../core/utils.js";
 import { selectedValue, changeValue, cycleValue } from "../core/run.js";
 import InputController from "../core/input.js";
 import { getProfile } from "../core/profile.js";
+import { requiredShots } from "../math/bulletCost.js";
 import Player from "../entities/Player.js";
 import Bullet from "../entities/Bullet.js";
 import Coin from "../entities/Coin.js";
@@ -213,6 +214,9 @@ export default class BaseLevelScene extends Phaser.Scene {
       for (const e of this.enemies) {
         if (e.solved || !overlaps(b.rect, e.hitbox)) continue;
         e.takeValue(b.value, b.op);
+        // colpi minimi per la precisione, coi proiettili posseduti ORA: un baule a meta'
+        // stanza sblocca proiettili nuovi e il costo calcolato allo spawn sarebbe gonfiato
+        if (e.solved) this.run.bulletsRequired = (this.run.bulletsRequired || 0) + requiredShots(e.startExpr, this.run.values);
         this.floatingText(e.topRight, `${b.op}${b.value}`, b.color);
         this.onBulletHit(b, e);
         hit = true;

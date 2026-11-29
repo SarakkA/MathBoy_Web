@@ -27,6 +27,11 @@ export const WEB_STRINGS = {
     "web.pause_title": "Tornare al menu?",
     "web.pause_lost": "Perderai la partita in corso",
     "web.pause_online": "Uscirai dalla partita online",
+    "web.new_record": "NUOVO RECORD!",
+    "web.best": "Record: {v}",
+    "web.rank_position": "Posizione in classifica: {v}",
+    "web.rank_local": "Test in locale: punteggio non inviato",
+    "web.time_up": "TEMPO SCADUTO!",
   },
   en: {
     "web.restart": "Press R to play again",
@@ -53,5 +58,10 @@ export const WEB_STRINGS = {
     "web.pause_title": "Back to the menu?",
     "web.pause_lost": "You will lose the current game",
     "web.pause_online": "You will leave the online match",
+    "web.new_record": "NEW RECORD!",
+    "web.best": "Best: {v}",
+    "web.rank_position": "Leaderboard position: {v}",
+    "web.rank_local": "Local test: score not sent",
+    "web.time_up": "TIME'S UP!",
   },
 };

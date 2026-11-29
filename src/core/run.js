@@ -22,6 +22,31 @@ export function newRun(world = "Z", skin = 0) {
     canDiv: Boolean(start.canDiv),
     runTime: 0,         // s, somma delle stanze completate
     bulletsFired: 0,
+    bulletsRequired: 0, // colpi minimi teorici dei nemici risolti (math/bulletCost.js)
+    coinsSpawned: 0,
+  };
+}
+
+/** partita 1 Minuto (one_minute_state.py, difficolta' "Equazione": data_DEV):
+ *  proiettili 1, 2, 3, 5 e tutte le operazioni */
+export function newOneMinuteRun(skin = 0) {
+  return {
+    mode: "oneminute",
+    world: null,
+    skin,
+    room: 0,
+    hp: HP_MAX,
+    hpMax: HP_MAX,
+    lives: LIVES,
+    score: 0,
+    values: [1, 2, 3, 5],
+    valueIndex: 0,
+    canAdd: true,
+    canSub: true,
+    canMul: true,
+    canDiv: true,
+    runTime: 0,
+    bulletsFired: 0,
     coinsSpawned: 0,
   };
 }

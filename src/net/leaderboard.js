@@ -60,10 +60,19 @@ function fromValue(v) {
   return null;
 }
 
+// Provando il gioco in locale (localhost) i punteggi NON si inviano, per non riempire la
+// classifica vera di partite di prova; la lettura invece funziona. ?rank=send li invia lo stesso.
+export const LOCAL_TEST = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)
+  && new URLSearchParams(window.location.search).get("rank") !== "send";
+
 /** Invia il punteggio di una partita. Non lancia mai: se la rete o le regole
  *  lo rifiutano, la partita va avanti lo stesso. Ritorna true se e' stato salvato. */
 export async function sendScore(name, mode, stats) {
   if (!name) return false;
+  if (LOCAL_TEST) {
+    console.info(`Classifica (test in locale, non inviato): ${mode}`, stats);
+    return false;
+  }
   const fields = {
     name: toValue(name),
     mode: toValue(mode),
@@ -109,4 +118,17 @@ export async function getTop(mode, field, dir = "DESCENDING", limit = 8) {
   }
   cache.set(key, { time: Date.now(), rows });
   return rows;
+}
+
+const POSITION_DEPTH = 50; // oltre il 50° posto non si dice la posizione
+
+/** Posizione che `value` occupa nella classifica di `mode` (1 = primo): quanti punteggi
+ *  sono strettamente migliori, piu' uno. Funziona sia se il punteggio e' gia' stato salvato
+ *  sia se no (i pari merito non contano). null se fuori dai primi 50 o classifica non raggiungibile. */
+export async function getPosition(mode, field, value, dir = "DESCENDING") {
+  const rows = await getTop(mode, field, dir, POSITION_DEPTH);
+  if (!rows) return null;
+  const better = rows.filter((r) => (dir === "ASCENDING" ? r[field] < value : r[field] > value)).length;
+  if (better >= POSITION_DEPTH) return null;
+  return better + 1;
 }

@@ -3,7 +3,7 @@ import { t } from "../core/i18n.js";
 import { getProfile } from "../core/profile.js";
 import { MenuButton } from "../ui/menuBackground.js";
 import { getTop, MODE } from "../net/leaderboard.js";
-import { formatDuration } from "./StatsScene.js";
+import { formatDuration } from "../core/utils.js";
 
 const ROWS = 8;
 const ROW_Y = 112;
@@ -19,7 +19,7 @@ const CAMPAIGN = {
 };
 
 // come RANK_MODES di rank_state.py: campo di ordinamento, verso e colonne [etichetta, campo].
-// Le modalita' non ancora portate sul web (campagna, 1 Minuto) mostrano i punteggi del .exe.
+// Web e .exe scrivono nelle stesse classifiche (anche campagna e 1 Minuto).
 const RANK_MODES = [
   { mode: MODE.SURVIVOR, title: "Survivor", sortBy: "level", columns: [["Lvl", "level"], ["Kills", "kills"], ["Time", "seconds"]] },
   { mode: MODE.PARAMETRIC, title: "menu.btn.literal", sortBy: "coins", columns: [["Coins", "coins"], ["Time", "seconds"]] },
