@@ -165,3 +165,28 @@ export function survivorEquation(level, values) {
     default: return new Equation(Linear.x(), 0);
   }
 }
+
+// --- boss del mondo Eqz (stanza 4): x da tutte e due le parti, e i numeri che sputa ---
+
+/** a1·x + b1 = a2·x + b2 con la x da entrambe le parti. Portando la x da una parte resta
+ *  (a1 - a2)·x, con a1 - a2 in {2, 3, 4, 5, 6, 10}: si divide con i proiettili 2, 3 e 5.
+ *  La x da spostare (a2) e' piccola, da 1 a 3 colpi del proiettile "x"; la soluzione e' intera. */
+export function bossEquation() {
+  for (;;) {
+    const A = pick([2, 3, 4, 5, 6, 10]);
+    const a2 = pick([-3, -2, -1, 1, 2, 3]);
+    const a1 = A + a2;
+    if (a1 === 0) continue;                       // a sinistra deve restare una x
+    const sol = pick(coeffSymmetric(0, 5));       // soluzione da -5 a 5, mai 0
+    const b1 = pick(coeffSymmetric(0, 12));
+    const b2 = A * sol + b1;                      // a1·sol + b1 = a2·sol + b2
+    if (b2 === 0 || Math.abs(b2) > 25) continue;
+    return new Equation(new Linear(a1, b1), new Linear(a2, b2));
+  }
+}
+
+/** numero sputato dal boss: piu' avanti nelle ondate, numeri piu' grandi */
+export function bossMinion(wave) {
+  const pool = wave < 2 ? [1, 2, 3, 4, 5] : wave < 5 ? [1, 2, 3, 4, 5, 6, 10] : [2, 3, 4, 5, 6, 7, 10, 12, 15];
+  return new Frac(pick(pool) * pick([1, -1]));
+}

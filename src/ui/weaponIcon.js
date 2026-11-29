@@ -10,6 +10,7 @@ export const WEAPON_ICONS = [
   { color: 0xffffff, symbol: "3", r: 10, text: 0x000000, font: "gold12", ball: [8, 0], ring: true },
   { color: ROSSO, symbol: "÷", r: 12, text: 0xffffff, font: "gold32", ball: [9, -2], textOffset: [1, -2] },
   { color: 0xffffff, symbol: "5", r: 10, text: 0x000000, font: "gold12", ball: [8, 0], ring: true },
+  { color: 0xffffff, symbol: "x", r: 10, text: 0x000000, font: "gold12", ball: [8, 0], ring: true }, // boss di Eqz
 ];
 
 /** Icona di un'arma/proiettile (hud.py make_weapon_icon) come Container centrato in (x, y). */

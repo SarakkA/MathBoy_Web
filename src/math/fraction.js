@@ -44,8 +44,10 @@ export default class Frac {
 
   // --- interfaccia comune delle espressioni ---
 
-  /** proiettile: op e' uno di Op (+, -, x, ÷), value un intero */
+  /** proiettile: op e' uno di Op (+, -, x, ÷), value un intero.
+   *  Il proiettile "x" (boss di Eqz) su un numero non ha effetto */
   apply(op, value) {
+    if (typeof value !== "number") return this;
     if (op === Op.ADD) return this.add(value);
     if (op === Op.SUB) return this.sub(value);
     if (op === Op.MUL) return this.mul(value);

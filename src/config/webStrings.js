@@ -32,6 +32,9 @@ export const WEB_STRINGS = {
     "web.rank_position": "Posizione in classifica: {v}",
     "web.rank_local": "Test in locale: punteggio non inviato",
     "web.time_up": "TEMPO SCADUTO!",
+    "web.dialog_unlock_x": "Hai trovato il proiettile x! Con lui sposti le x oltre l'uguale.\nIl proiettile x......... ma perche' sento tremare la terra?",
+    "web.boss": "BOSS",
+    "web.boss_defeated": "BOSS SCONFITTO!",
   },
   en: {
     "web.restart": "Press R to play again",
@@ -63,5 +66,8 @@ export const WEB_STRINGS = {
     "web.rank_position": "Leaderboard position: {v}",
     "web.rank_local": "Local test: score not sent",
     "web.time_up": "TIME'S UP!",
+    "web.dialog_unlock_x": "You found the x bullet! It moves the x across the equals sign.\nThe x bullet......... but why is the ground shaking?",
+    "web.boss": "BOSS",
+    "web.boss_defeated": "BOSS DEFEATED!",
   },
 };

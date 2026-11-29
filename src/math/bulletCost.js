@@ -217,7 +217,16 @@ export function requiredShots(expr, values) {
   if (expr instanceof Frac) return numberCost(expr, values);
   if (expr instanceof Linear) return linearCost(expr.a, expr.b, values);
   if (expr instanceof Equation) {
-    const side = expr.lhs.a.isZero() ? expr.rhs : expr.lhs; // il lato con la x
+    const { lhs, rhs } = expr;
+    if (!lhs.a.isZero() && !rhs.a.isZero() && lhs.a.isInteger() && rhs.a.isInteger()) {
+      // x da tutte e due le parti (boss): un colpo ±x per ogni x da portare via, poi si
+      // risolve a·x + b = 0. Coi proiettili positivi il segno di (sinistra - destra) non
+      // cambia mai: la x resta dove il coefficiente e' maggiore, si toglie dall'altro lato
+      const diff = lhs.a.sub(rhs.a);
+      const moves = Math.abs((diff.sign() > 0 ? rhs : lhs).a.num);
+      return moves + linearCost(lhs.a.sub(rhs.a), lhs.b.sub(rhs.b), values);
+    }
+    const side = lhs.a.isZero() ? rhs : lhs; // il lato con la x
     return linearCost(side.a, side.b, values);
   }
   return 0;

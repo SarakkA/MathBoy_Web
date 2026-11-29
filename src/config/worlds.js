@@ -7,9 +7,10 @@
 // start:          dati iniziali della partita in quel mondo (armi e proiettili gia' posseduti)
 // unlocks:        cosa si sblocca completando il mondo
 // doorNeedsChest: la porta si apre solo dopo aver aperto il baule (mondi Z e Q, level_Z.py)
+// scene:          scena della stanza, se non e' la solita "Level" (es. "Boss")
 // enemy:          tipo e livello dei nemici, per generateEnemy (src/math/generators.js):
 //                 "number" (Z, Q), "poly" (Z[x], Q[x]), "equation" (Eqz)
-// chest.effect:   { unlock: "add" | "sub" | "mul" | "div" } oppure { ammo: <numero> }
+// chest.effect:   { unlock: "add" | "sub" | "mul" | "div" } oppure { ammo: <numero o "x"> }
 // chest.icon:     indice in WEAPON_ICONS (src/ui/weaponIcon.js)
 // chest.mouse:    animazione del mouse nel dialogo: "left" | "right" | "wheel"
 
@@ -103,6 +104,13 @@ export const WORLDS = {
       { map: "EQ_1", enemy: { kind: "equation", level: 1 } },
       { map: "EQ_2", enemy: { kind: "equation", level: 2 } },
       { map: "EQ_3", enemy: { kind: "equation", level: 3 } },
+      {
+        // BOSS (scenes/BossScene.js): niente nemici, il baule da' il proiettile "x",
+        // poi sbuca un'equazione con la x da tutte e due le parti
+        map: "EQ_4",
+        scene: "Boss",
+        chest: { dialogKey: "web.dialog_unlock_x", effect: { ammo: "x" }, icon: 7, mouse: "wheel" },
+      },
     ],
   },
 };

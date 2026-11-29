@@ -141,7 +141,8 @@ export default class BaseLevelScene extends Phaser.Scene {
     if (!this.canAct()) return;
     const run = this.run;
     const allowed = kind === "add" ? run.canAdd : run.canSub;
-    const canCharge = kind === "add" ? run.canMul : run.canDiv;
+    // col proiettile "x" niente carica: x·x e ÷x non esistono in questo gioco
+    const canCharge = (kind === "add" ? run.canMul : run.canDiv) && typeof selectedValue(run) === "number";
     if (!allowed) return;
     if (canCharge) this.charging[kind] = 0;
     else this.shoot(kind === "add" ? Op.ADD : Op.SUB);

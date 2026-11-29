@@ -8,7 +8,7 @@ Non c'è nessun build step e nessuna dipendenza da installare: sono moduli JavaS
 - tutti e cinque i mondi della storia, 3 stanze ciascuno:
   - Z e Q: numeri interi e frazioni, carica per × e ÷;
   - Z[x] e Q[x]: polinomi di primo grado da portare a "x";
-  - Eqz: equazioni di primo grado da portare a "x = numero";
+  - Eqz: equazioni di primo grado da portare a "x = numero", più una quarta stanza col **BOSS**: il baule dà il proiettile "x" (sposta le x da un lato all'altro dell'uguale), poi sbuca un'equazione con la x da tutte e due le parti che sputa numeri a ondate (anello, ventaglio mirato, spirale);
 - baule e dialoghi, armi che si sbloccano, monete, vite, statistiche e sblocco del mondo successivo;
 - modalità **Survivor**: ondate infinite, boss-equazione con minion, carte potenziamento a ogni livello, pozioni ghiaccio / elettrico / fuoco;
 - modalità **Parametrico**: equazioni con i parametri a e b che cadono dall'alto, munizioni a, b, −1, 2; si perde una vita se toccano la striscia rossa;
@@ -30,7 +30,7 @@ Si gioca su https://sarakka.github.io/MathBoy_Web/.
 | click sinistro | spara + (dopo averlo sbloccato) |
 | click destro | spara − (dopo averlo sbloccato) |
 | tenere premuto sinistro / destro | carica: al rilascio spara × o ÷ (dopo averli sbloccati nel Mondo Q) |
-| rotella | cambia numero |
+| rotella | cambia numero (anche il proiettile "x" del boss di Eqz: solo + e −, niente carica) |
 | E | apre il baule e chiude i dialoghi |
 | F3 | mostra/nasconde FPS e renderer (WebGL/Canvas) |
 | R | continua (game over: si torna al menu) |
@@ -125,6 +125,7 @@ src/
     MenuScene.js         menu principale
     BaseLevelScene.js    parte comune di ogni modalità su mappa: player, sparo, carica, proiettili, monete, danno
     LevelScene.js        una stanza qualsiasi di un mondo (porta, baule, tutorial)
+    BossScene.js         stanza del boss di Eqz (EQ_4): comparsa, movimento, ondate di numeri
     SurvivorScene.js     modalità Survivor
     ParametricScene.js   modalità Parametrico
     OneMinuteScene.js    modalità 1 Minuto
@@ -149,6 +150,7 @@ tests/bulletCost.mjs     test dei colpi minimi contro 1000 casi calcolati con bu
 | `game_manager.py`: `data`, `treasure_config_*`, `levels_*` | `core/run.js`, `config/worlds.js` |
 | `level_base.py` | `scenes/BaseLevelScene.js` |
 | `level_Z.py` (e gli altri mondi) | `scenes/LevelScene.js` |
+| (solo web per ora) boss di Eqz, mappa `EQ_4.tmx` | `scenes/BossScene.js` |
 | `survivor_state.py`, `upgrade_overlay.py`, `upgrade_speed.py`, `potion.py` | `scenes/SurvivorScene.js`, `config/survivor.js`, `ui/UpgradeOverlay.js`, `entities/Potion.js` |
 | `credits_state.py`, `utils/floaters.py` | `scenes/CreditsScene.js` |
 | `letterale_state.py`, `enemy_parametric.py` | `scenes/ParametricScene.js`, `math/symbolic.js` |
@@ -169,7 +171,7 @@ I nomi dei file sono case-sensitive su GitHub Pages: un import scritto con maius
 ## Aggiungere una stanza
 
 1. Nel progetto Python, aggiungi la mappa a `MAPS` in `tools/export_level_web.py` e lancia `python tools/export_level_web.py`.
-2. Aggiungi la stanza in `src/config/worlds.js`.
+2. Aggiungi la stanza in `src/config/worlds.js` (con `scene` se non è una stanza normale, come il boss).
 3. Se i nemici sono di un tipo nuovo, aggiungi il livello in `src/math/generators.js`.
 
 ## Motore algebrico e formule

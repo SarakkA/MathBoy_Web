@@ -3,6 +3,7 @@ import BootScene from "./scenes/BootScene.js";
 import IntroScene from "./scenes/IntroScene.js";
 import MenuScene from "./scenes/MenuScene.js";
 import LevelScene from "./scenes/LevelScene.js";
+import BossScene from "./scenes/BossScene.js";
 import StatsScene from "./scenes/StatsScene.js";
 import SurvivorScene from "./scenes/SurvivorScene.js";
 import CreditsScene from "./scenes/CreditsScene.js";
@@ -34,7 +35,7 @@ window.game = new Phaser.Game({
     mouse: { preventDefaultWheel: true },
     activePointers: 3, // multitocco: joystick + bottone insieme
   },
-  scene: [BootScene, IntroScene, MenuScene, LevelScene, SurvivorScene, ParametricScene, OneMinuteScene, OnlineLobbyScene, VersusScene, CoopScene, StatsScene, CreditsScene, RankScene,
+  scene: [BootScene, IntroScene, MenuScene, LevelScene, BossScene, SurvivorScene, ParametricScene, OneMinuteScene, OnlineLobbyScene, VersusScene, CoopScene, StatsScene, CreditsScene, RankScene,
     PauseScene], // ultima: disegnata sopra la partita
 });
 

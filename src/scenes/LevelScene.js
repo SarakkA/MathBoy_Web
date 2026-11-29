@@ -17,8 +17,9 @@ const KEY_FRAMES = { W: 4 * 8 + 6, A: 2 * 8 + 0, S: 4 * 8 + 2, D: 2 * 8 + 3, E: 
 /** Una stanza di un mondo della campagna (level_base.py + level_Z.py).
  *  Riceve la run in init(): mondo, indice della stanza e dati del player. */
 export default class LevelScene extends BaseLevelScene {
-  constructor() {
-    super("Level");
+  /** key: le stanze speciali (BossScene) estendono questa scena con un'altra chiave */
+  constructor(key = "Level") {
+    super(key);
   }
 
   init(data) {
@@ -39,7 +40,7 @@ export default class LevelScene extends BaseLevelScene {
       titleKey: run.room === 0 ? this.world.titleKey : null,
       handlers: { onInteract: () => this.interact() },
     });
-    this.enemies = L.enemies.map((e) => {
+    this.enemies = (this.room.enemy ? L.enemies : []).map((e) => {
       const { expr, solveDelay } = generateEnemy(this.room.enemy);
       return new MathEnemy(this, e.x, e.y, expr, solveDelay);
     });
@@ -185,7 +186,7 @@ export default class LevelScene extends BaseLevelScene {
     this.cameras.main.fadeOut(ROOM_FADE_MS);
     this.cameras.main.once("camerafadeoutcomplete", () => {
       if (run.room >= this.world.rooms.length) this.scene.start("Stats", { run });
-      else this.scene.restart({ run });
+      else this.scene.start(this.world.rooms[run.room].scene || "Level", { run });
     });
   }
 

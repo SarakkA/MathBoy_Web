@@ -1,7 +1,9 @@
 // Precisione e voto di fine mondo (game_manager.py compute_accuracy, compute_grade).
 // Le regole di Firestore li richiedono per i punteggi della campagna.
 
-const PAR_TIME = 120; // s, PAR_TIMES di game_manager.py: uguale per tutti i mondi
+// s, PAR_TIMES di game_manager.py (120 per tutti i mondi); sul web Eqz ha in piu' la stanza del boss
+const PAR_TIMES = { EQ: 180 };
+const PAR_TIME = 120;
 
 /** colpi minimi teorici / colpi sparati, in percentuale; massimo 100 */
 export function computeAccuracy(run) {
@@ -14,10 +16,11 @@ export function computeAccuracy(run) {
  *  su quelle comparse, 20% precisione */
 export function computeGrade(run) {
   const t = run.runTime || 0;
+  const par = PAR_TIMES[run.world] ?? PAR_TIME;
   let timeScore;
-  if (t <= 0.6 * PAR_TIME) timeScore = 1;
-  else if (t >= 2 * PAR_TIME) timeScore = 0;
-  else timeScore = (2 * PAR_TIME - t) / (1.4 * PAR_TIME);
+  if (t <= 0.6 * par) timeScore = 1;
+  else if (t >= 2 * par) timeScore = 0;
+  else timeScore = (2 * par - t) / (1.4 * par);
 
   const spawned = run.coinsSpawned || 0;
   const coinScore = spawned > 0 ? Math.min(1, (run.score || 0) / spawned) : 1;

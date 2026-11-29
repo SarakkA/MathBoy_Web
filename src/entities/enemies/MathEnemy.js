@@ -12,8 +12,9 @@ import { Linear, Equation } from "../../math/linear.js";
  *  Nella campagna sta fermo. Nel Survivor insegue il player (chase) e subisce gli effetti
  *  delle pozioni: ghiaccio rallenta, elettrico blocca, fuoco brucia (enemy.py). */
 export default class MathEnemy {
-  /** solveDelay: secondi tra la soluzione e la sparizione (1 per i numeri, 2 per x ed equazioni) */
-  constructor(scene, x, y, expr, solveDelay = 1, { speed = 0, isMinion = false } = {}) {
+  /** solveDelay: secondi tra la soluzione e la sparizione (1 per i numeri, 2 per x ed equazioni).
+   *  textStyle: opzioni di MathText (font e colore), es. il boss di Eqz piu' grande */
+  constructor(scene, x, y, expr, solveDelay = 1, { speed = 0, isMinion = false, textStyle = {} } = {}) {
     this.scene = scene;
     this.x = x;
     this.y = y;
@@ -34,7 +35,7 @@ export default class MathEnemy {
     this.burnTick = 0;
 
     this.shadow = scene.add.ellipse(x, y + 9, 14, 4, 0x000000, 0.25).setDepth(DEPTH.shadow);
-    this.text = new MathText(scene, x, y).setDepth(y);
+    this.text = new MathText(scene, x, y, textStyle).setDepth(y);
     this.hitbox = new Phaser.Geom.Rectangle();
     this.iceAura = null;   // ombre colorate degli effetti, create al primo uso
     this.stopAura = null;
