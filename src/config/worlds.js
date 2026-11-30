@@ -125,5 +125,6 @@ export const ALL_MAPS = [
   "Letterale_map",   // Parametrico
   "multiplayer_map", // versus e coop online
   "Freestyle_map",   // 1 Minuto
+  "Sistemi_map",     // Sistemi (tools/make_systems_map.py)
   "menu_map",
 ];

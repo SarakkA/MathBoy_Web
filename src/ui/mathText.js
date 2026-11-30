@@ -47,24 +47,32 @@ export default class MathText extends Phaser.GameObjects.Container {
     return this.fonts[Math.min(depth, this.fonts.length - 1)];
   }
 
-  /** expr: qualsiasi oggetto con toTokens() */
-  setValue(expr) {
+  /** expr: qualsiasi oggetto con toTokens().
+   *  keepAxis: l'asse della riga resta in y = 0 invece di centrare il riquadro in verticale
+   *  (i pezzi di una riga dei sistemi stanno cosi' sulla stessa linea anche con le frazioni);
+   *  textTop / textBottom dicono quanto sporge sopra e sotto.
+   *  highlight: colore dei pezzi con hl: true (i sistemi evidenziano cosi' la sostituzione) */
+  setValue(expr, { keepAxis = false, highlight = null } = {}) {
     this.removeAll(true);
+    this.highlight = highlight;
     const row = this.layout(expr.toTokens(), 0);
     // centra il riquadro in (0, 0): orizzontalmente e, se la riga non e' simmetrica, anche in verticale
     const dx = Math.round(-row.width / 2);
-    const dy = Math.round(-(row.top + row.bottom) / 2);
+    const dy = keepAxis ? 0 : Math.round(-(row.top + row.bottom) / 2);
     for (const it of row.items) this.place(it, dx, dy);
     this.textW = row.width;
     this.textH = row.bottom - row.top;
+    this.textTop = row.top + dy;
+    this.textBottom = row.bottom + dy;
     return this;
   }
 
   place(it, dx, dy) {
+    const color = it.color ?? this.color;
     if (it.kind === "text") {
-      this.add(this.scene.add.bitmapText(it.x + dx, Math.round(it.y + dy), it.font, it.s).setTint(this.color));
+      this.add(this.scene.add.bitmapText(it.x + dx, Math.round(it.y + dy), it.font, it.s).setTint(color));
     } else {
-      this.add(this.scene.add.rectangle(it.x + dx, Math.round(it.y + dy), it.w, 1, this.color).setOrigin(0, 0));
+      this.add(this.scene.add.rectangle(it.x + dx, Math.round(it.y + dy), it.w, 1, color).setOrigin(0, 0));
     }
   }
 
@@ -87,6 +95,7 @@ export default class MathText extends Phaser.GameObjects.Container {
     };
 
     for (const tok of tokens) {
+      const first = items.length;
       if (tok.t === "text") {
         addText(tok.s);
       } else if (tok.t === "sign") {
@@ -117,6 +126,8 @@ export default class MathText extends Phaser.GameObjects.Container {
         bottom = Math.max(bottom, denY + den.bottom);
         x += barW;
       }
+      // pezzo evidenziato (hl): tutto quello che ha prodotto prende il colore di evidenza
+      if (tok.hl && this.highlight != null) for (let k = first; k < items.length; k++) items[k].color = this.highlight;
     }
     return { items, width: x, top, bottom };
   }

@@ -1,0 +1,60 @@
+{
+ "width": 640,
+ "height": 360,
+ "player": {
+  "x": 320,
+  "y": 290
+ },
+ "enemies": [
+  {
+   "x": 320,
+   "y": 130
+  }
+ ],
+ "obstacles": [
+  {
+   "x": 32,
+   "y": 18,
+   "width": 64,
+   "height": 21
+  },
+  {
+   "x": 112,
+   "y": 18,
+   "width": 496,
+   "height": 21
+  },
+  {
+   "x": 90,
+   "y": 11,
+   "width": 28,
+   "height": 16
+  },
+  {
+   "x": 32,
+   "y": 18,
+   "width": 17,
+   "height": 327
+  },
+  {
+   "x": 588,
+   "y": 18,
+   "width": 20,
+   "height": 327
+  },
+  {
+   "x": 32,
+   "y": 324,
+   "width": 576,
+   "height": 21
+  }
+ ],
+ "water": [],
+ "door": {
+  "x": 96,
+  "y": 25
+ },
+ "chest": null,
+ "tutorial": null,
+ "potions": []
+}

@@ -254,6 +254,13 @@ export default class StatsScene extends Phaser.Scene {
       ];
       r.ranking = { mode: MODE.PARAMETRIC, field: "coins", value: d.score };
       this.submit(MODE.PARAMETRIC, { coins: d.score, seconds: Math.floor(d.runTime) });
+    } else if (d.mode === "systems") {
+      r.title = d.solved >= d.total ? t("stats.level_complete") : t("stats.game_over");
+      r.subtitle = t("menu.btn.systems");
+      r.rows = [
+        { render: (v) => t("stats.systems", { v: `${v ?? 0} / ${d.total}` }), value: d.solved },
+        { render: (v) => t("stats.time", { v: formatDuration(v ?? 0) }), value: Math.floor(d.runTime) },
+      ];
     } else if (d.mode === "oneminute") {
       r.newRecord = addOneMinuteResult(d.kills);
       r.title = t("stats.level_complete");

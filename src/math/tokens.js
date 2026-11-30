@@ -24,27 +24,29 @@ export function numberTokens(f) {
   return out;
 }
 
-/** modulo di un termine (senza segno): coefficiente con o senza x */
-function magnitudeTokens(coef, withX) {
+/** modulo di un termine (senza segno): coefficiente con o senza variabile.
+ *  v: nome della variabile ("x", "y") oppure null per un numero; true vale "x" */
+export function magnitudeTokens(coef, v) {
+  if (v === true) v = "x";
   const c = coef.abs();
-  if (!withX) {
+  if (!v) {
     if (c.isInteger()) return [{ t: "text", s: String(c.num) }];
     return [{ t: "frac", num: String(c.num), den: String(c.den) }];
   }
-  if (c.isOne()) return [{ t: "text", s: "x" }];
-  if (c.isInteger()) return [{ t: "text", s: `${c.num}x` }];
-  return [{ t: "frac", num: c.num === 1 ? "x" : `${c.num}x`, den: String(c.den) }];
+  if (c.isOne()) return [{ t: "text", s: v }];
+  if (c.isInteger()) return [{ t: "text", s: `${c.num}${v}` }];
+  return [{ t: "frac", num: c.num === 1 ? v : `${c.num}${v}`, den: String(c.den) }];
 }
 
 /** termine dentro una somma: il primo porta il meno attaccato, gli altri un operatore */
-function termTokens(coef, withX, first) {
+export function termTokens(coef, v, first) {
   const out = [];
   if (first) {
     if (coef.sign() < 0) out.push({ t: "sign", s: "-" });
   } else {
     out.push({ t: "op", s: coef.sign() < 0 ? "-" : "+" });
   }
-  return out.concat(magnitudeTokens(coef, withX));
+  return out.concat(magnitudeTokens(coef, v));
 }
 
 /** a·x + b: prima la x poi il termine noto (come sympy), "0" se e' tutto nullo */
@@ -58,4 +60,14 @@ export function linearTokens(lin) {
 
 export function equationTokens(eq) {
   return [...linearTokens(eq.lhs), { t: "op", s: "=" }, ...linearTokens(eq.rhs)];
+}
+
+/** a·x + b·y + c (sistemi, src/math/systemXY.js): prima la x, poi la y, poi il numero */
+export function linXYTokens(lin) {
+  const out = [];
+  for (const [coef, v] of [[lin.a, "x"], [lin.b, "y"], [lin.c, null]]) {
+    if (!coef.isZero()) out.push(...termTokens(coef, v, out.length === 0));
+  }
+  if (out.length === 0) out.push({ t: "text", s: "0" });
+  return out;
 }

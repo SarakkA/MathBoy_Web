@@ -217,7 +217,8 @@ export default class BaseLevelScene extends Phaser.Scene {
         e.takeValue(b.value, b.op);
         // colpi minimi per la precisione, coi proiettili posseduti ORA: un baule a meta'
         // stanza sblocca proiettili nuovi e il costo calcolato allo spawn sarebbe gonfiato
-        if (e.solved) this.run.bulletsRequired = (this.run.bulletsRequired || 0) + requiredShots(e.startExpr, this.run.values);
+        // (le righe dei sistemi non hanno startExpr: li' la precisione non si calcola)
+        if (e.solved && e.startExpr) this.run.bulletsRequired = (this.run.bulletsRequired || 0) + requiredShots(e.startExpr, this.run.values);
         this.floatingText(e.topRight, `${b.op}${b.value}`, b.color);
         this.onBulletHit(b, e);
         hit = true;
