@@ -3,56 +3,50 @@
  "height": 360,
  "player": {
   "x": 320,
-  "y": 290
+  "y": 280
  },
  "enemies": [
   {
    "x": 320,
-   "y": 130
+   "y": 133
   }
  ],
  "obstacles": [
   {
-   "x": 32,
-   "y": 18,
-   "width": 64,
+   "x": 24,
+   "y": 14,
+   "width": 72,
    "height": 21
   },
   {
    "x": 112,
-   "y": 18,
-   "width": 496,
+   "y": 14,
+   "width": 504,
    "height": 21
   },
   {
-   "x": 90,
-   "y": 11,
-   "width": 28,
-   "height": 16
+   "x": 24,
+   "y": 14,
+   "width": 22,
+   "height": 340
   },
   {
-   "x": 32,
-   "y": 18,
-   "width": 17,
-   "height": 327
+   "x": 586,
+   "y": 14,
+   "width": 30,
+   "height": 340
   },
   {
-   "x": 588,
-   "y": 18,
-   "width": 20,
-   "height": 327
-  },
-  {
-   "x": 32,
-   "y": 324,
-   "width": 576,
-   "height": 21
+   "x": 24,
+   "y": 344,
+   "width": 592,
+   "height": 20
   }
  ],
  "water": [],
  "door": {
   "x": 96,
-  "y": 25
+  "y": 20
  },
  "chest": null,
  "tutorial": null,

@@ -23,18 +23,28 @@ export function setFontMetrics(metrics) {
   METRICS = metrics || {};
 }
 
+// font di base per livello di annidamento: riga, numeratore/denominatore, terzo livello
+// (e gli esponenti). setMathFonts li cambia per tutte le MathText senza font propri
+// (la modalita' Sistemi usa il Trebuchet)
+const GOLD_FONTS = ["gold16", "gold12", "gold10"];
+let DEFAULT_FONTS = GOLD_FONTS;
+
+export function setMathFonts(fonts = null) {
+  DEFAULT_FONTS = fonts ? [fonts.int, fonts.frac, fonts.small] : GOLD_FONTS;
+}
+
 const GAP = 1;      // pixel tra le cifre di una frazione e la barra
 const OP_SPACE = 3; // aria ai lati di + - = (2 dentro le frazioni)
 const SIGN_SPACE = 1;
-const SUP_FONT = "gold10";
 
 export default class MathText extends Phaser.GameObjects.Container {
   /** opzioni: color, intFont (testo sulla riga), fracFont (numeratore/denominatore) */
-  constructor(scene, x, y, { color = 0x000000, intFont = "gold16", fracFont = "gold12" } = {}) {
+  constructor(scene, x, y, { color = 0x000000, intFont = null, fracFont = null } = {}) {
     super(scene, x, y);
     scene.add.existing(this);
     this.color = color;
-    this.fonts = [intFont, fracFont, "gold10"]; // font per livello di annidamento
+    // font propri (il boss li ingrandisce), altrimenti quelli di base (setMathFonts)
+    this.fonts = intFont || fracFont ? [intFont ?? "gold16", fracFont ?? "gold12", "gold10"] : null;
     this.textW = 0; // ingombro dell'inchiostro, centrato in (0, 0)
     this.textH = 0;
   }
@@ -44,7 +54,8 @@ export default class MathText extends Phaser.GameObjects.Container {
   }
 
   font(depth) {
-    return this.fonts[Math.min(depth, this.fonts.length - 1)];
+    const fonts = this.fonts ?? DEFAULT_FONTS;
+    return fonts[Math.min(depth, fonts.length - 1)];
   }
 
   /** expr: qualsiasi oggetto con toTokens().
@@ -107,9 +118,10 @@ export default class MathText extends Phaser.GameObjects.Container {
         x += opSpace;
       } else if (tok.t === "sup") {
         // esponente: centro dell'inchiostro all'altezza del bordo alto delle cifre
-        const sm = this.metrics(SUP_FONT);
-        items.push({ kind: "text", font: SUP_FONT, s: tok.s, x, y: -half - (sm.digitTop + sm.digitBottom) / 2 });
-        x += this.measure(SUP_FONT, tok.s);
+        const sup = this.font(2);
+        const sm = this.metrics(sup);
+        items.push({ kind: "text", font: sup, s: tok.s, x, y: -half - (sm.digitTop + sm.digitBottom) / 2 });
+        x += this.measure(sup, tok.s);
         top = Math.min(top, -half - (sm.digitBottom - sm.digitTop) / 2);
       } else if (tok.t === "frac") {
         const num = this.layout(tok.num, depth + 1);

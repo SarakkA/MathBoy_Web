@@ -62,11 +62,11 @@ export function equationTokens(eq) {
   return [...linearTokens(eq.lhs), { t: "op", s: "=" }, ...linearTokens(eq.rhs)];
 }
 
-/** a·x + b·y + c (sistemi, src/math/systemXY.js): prima la x, poi la y, poi il numero */
+/** a·x + b·y + d·z + c (sistemi, src/math/systemXY.js): x, y, z, poi il numero */
 export function linXYTokens(lin) {
   const out = [];
-  for (const [coef, v] of [[lin.a, "x"], [lin.b, "y"], [lin.c, null]]) {
-    if (!coef.isZero()) out.push(...termTokens(coef, v, out.length === 0));
+  for (const [coef, v] of [[lin.a, "x"], [lin.b, "y"], [lin.d, "z"], [lin.c, null]]) {
+    if (coef && !coef.isZero()) out.push(...termTokens(coef, v, out.length === 0));
   }
   if (out.length === 0) out.push({ t: "text", s: "0" });
   return out;

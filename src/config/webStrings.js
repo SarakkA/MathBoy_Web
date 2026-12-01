@@ -35,6 +35,10 @@ export const WEB_STRINGS = {
     "web.dialog_unlock_x": "Hai trovato il proiettile x! Con lui sposti le x oltre l'uguale.\nIl proiettile x......... ma perche' sento tremare la terra?",
     "web.boss": "BOSS",
     "web.boss_defeated": "BOSS SCONFITTO!",
+    "web.new_bullet_z": "NUOVO PROIETTILE: z",
+    "web.system_label": "SISTEMA",
+    "web.confronto_blocked": "La {v} c'e' anche dall'altra parte!",
+    "web.systems_3x3": "Ora le incognite sono tre!",
   },
   en: {
     "web.restart": "Press R to play again",
@@ -69,5 +73,9 @@ export const WEB_STRINGS = {
     "web.dialog_unlock_x": "You found the x bullet! It moves the x across the equals sign.\nThe x bullet......... but why is the ground shaking?",
     "web.boss": "BOSS",
     "web.boss_defeated": "BOSS DEFEATED!",
+    "web.new_bullet_z": "NEW BULLET: z",
+    "web.system_label": "SYSTEM",
+    "web.confronto_blocked": "There's still {v} on the other side!",
+    "web.systems_3x3": "Now there are three unknowns!",
   },
 };

@@ -28,5 +28,20 @@
   "lineHeight": 48,
   "digitTop": 8,
   "digitBottom": 40
+ },
+ "trebuc16": {
+  "lineHeight": 19,
+  "digitTop": 4,
+  "digitBottom": 15
+ },
+ "trebuc12": {
+  "lineHeight": 14,
+  "digitTop": 3,
+  "digitBottom": 11
+ },
+ "trebuc10": {
+  "lineHeight": 13,
+  "digitTop": 3,
+  "digitBottom": 10
  }
 }
