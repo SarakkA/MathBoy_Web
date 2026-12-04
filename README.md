@@ -14,6 +14,7 @@ Non c'è nessun build step e nessuna dipendenza da installare: sono moduli JavaS
 - modalità **Parametrico**: equazioni con i parametri a e b che cadono dall'alto, munizioni a, b, −1, 2; si perde una vita se toccano la striscia rossa;
 - modalità **1 Minuto**: 60 secondi per risolvere più equazioni possibile; ogni equazione risolta viene sostituita da una nuova nello stesso punto;
 - **multiplayer online**, Sfida (versus) e Coop, sullo stesso server del gioco desktop: chi gioca dal browser e chi dal .exe finiscono nelle stesse partite;
+- **Arena online** (solo web): versus tutti contro tutti fino a 5 giocatori sulla mappa del multiplayer, 5 minuti. Il primo entrato (l'host) preme START quando ci sono almeno 3 giocatori; a 5 parte da sola. Classifica finale per kill, a parità meno morti;
 - **classifiche online**, le stesse del gioco desktop (Firestore): campagna (con precisione e voto), Survivor, Parametrico e 1 Minuto inviano il punteggio a fine partita;
 - **schermata di fine partita** animata: le statistiche compaiono una alla volta e i numeri contano fino al valore, timbro del voto, record, posizione in classifica e bottone per aprire la classifica della modalità;
 - pagina dei **crediti**.

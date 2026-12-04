@@ -43,7 +43,8 @@ const gradeColor = (g) => (g < 6 ? 0xff5a5a : g < 8 ? 0xffd700 : 0x6cf07a);
  *  Survivor: { mode: "survivor", score, runTime, level, kills } -> record e classifica.
  *  Parametrico: { mode: "parametric", score, runTime } -> record e classifica.
  *  1 Minuto: { mode: "oneminute", kills } -> record e classifica.
- *  Versus online: { mode: "versus", rank: [{ name, deaths }] } (classifica per morti).
+ *  Versus online: { mode: "versus", rank: [{ name, deaths }] } (classifica per morti);
+ *  in arena ogni riga ha anche kills (classifica per kill, decisa dal server).
  *  Coop online: { mode: "coop", teamKills, wipes }. */
 export default class StatsScene extends Phaser.Scene {
   constructor() {
@@ -234,7 +235,10 @@ export default class StatsScene extends Phaser.Scene {
       const me = getProfile().name;
       r.title = t("stats.arena_over");
       r.rows = (d.rank || []).map((p, i) => ({
-        render: () => `${i + 1}. ${p.name} - ${p.deaths}`,
+        // arena: kill e morti; versus: solo le morti, come il desktop
+        render: () => (p.kills !== null && p.kills !== undefined
+          ? `${i + 1}. ${p.name} - K ${p.kills}  D ${p.deaths}`
+          : `${i + 1}. ${p.name} - ${p.deaths}`),
         value: null,
         tint: MEDALS[i] ?? (p.name === me ? 0xffff64 : 0xffffff),
       }));

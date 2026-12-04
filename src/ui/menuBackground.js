@@ -60,7 +60,7 @@ export class MenuButton {
   }
 
   contains(px, py) {
-    return Phaser.Geom.Rectangle.Contains(this.rect, px, py);
+    return this.visible !== false && Phaser.Geom.Rectangle.Contains(this.rect, px, py);
   }
 
   setDepth(d) {
@@ -70,6 +70,13 @@ export class MenuButton {
 
   destroy() {
     [this.shadow, this.face, this.textShadow, this.text].forEach((o) => o.destroy());
+  }
+
+  /** nascosto non risponde nemmeno ai click (contains e' falso) */
+  setVisible(v) {
+    this.visible = v;
+    [this.shadow, this.face, this.textShadow, this.text].forEach((o) => o.setVisible(v));
+    return this;
   }
 
   update(dt, pointer, isTouch) {

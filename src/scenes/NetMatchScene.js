@@ -29,6 +29,7 @@ export default class NetMatchScene extends BaseLevelScene {
     this.myId = data.myId;
     this.duration = data.duration || 300;
     this.role = data.role || "all";
+    this.netMode = data.mode || "pvp";  // pvp | coop | arena
     this.names = { ...(data.names || {}) };
     this.skins = { ...(data.skins || {}) };
     this.run = newNetRun(getProfile().skin, this.role);
@@ -298,9 +299,13 @@ export default class NetMatchScene extends BaseLevelScene {
     this.ended = true;
     this.gameState = "ended";
     this.stopInput();
+    // versus: nome:morti (per morti); arena: nome:kill:morti (gia' ordinata per kill)
+    const arena = this.netMode === "arena";
     const rank = (f[0] || "").split(";").filter(Boolean).map((entry) => {
-      const i = entry.lastIndexOf(":");
-      return { name: entry.slice(0, i), deaths: Number(entry.slice(i + 1)) };
+      const parts = entry.split(":");
+      const deaths = Number(parts.pop());
+      const kills = arena && parts.length > 1 ? Number(parts.pop()) : null;
+      return { name: parts.join(":"), kills, deaths };
     });
     this.banner.setText(t("multiplayer.match_over"));
     this.bigCount.setText("");

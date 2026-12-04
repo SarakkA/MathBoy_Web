@@ -168,21 +168,25 @@ export default class MenuScene extends Phaser.Scene {
     this.blip.play();
     const D = 1800;
     const bg = this.add.rectangle(0, 0, W, H, 0x000000, 0.6).setOrigin(0).setDepth(D);
-    const box = this.add.rectangle(W / 2, H / 2 + 10, 300, 170, 0x1e1e37, 0.95).setStrokeStyle(2, 0xd2d2e6).setDepth(D);
-    const title = this.add.bitmapText(W / 2, H / 2 - 52, "gold16", "MultiPlayer").setOrigin(0.5).setDepth(D + 1);
+    const box = this.add.rectangle(W / 2, H / 2 + 10, 300, 190, 0x1e1e37, 0.95).setStrokeStyle(2, 0xd2d2e6).setDepth(D);
+    const title = this.add.bitmapText(W / 2, H / 2 - 62, "gold16", "MultiPlayer").setOrigin(0.5).setDepth(D + 1);
     const close = () => {
       [bg, box, title].forEach((o) => o.destroy());
       this.mpPanel.buttons.forEach((b) => b.destroy());
       this.mpPanel = null;
     };
     const buttons = [
-      new MenuButton(this, W / 2 - 130, H / 2 - 20, 120, 34, t("menu.btn.online_versus"), {
+      new MenuButton(this, W / 2 - 130, H / 2 - 38, 120, 34, t("menu.btn.online_versus"), {
         onClick: () => this.goTo("OnlineLobby", { mode: "pvp" }),
       }),
-      new MenuButton(this, W / 2 + 10, H / 2 - 20, 120, 34, t("menu.btn.online_coop"), {
+      new MenuButton(this, W / 2 + 10, H / 2 - 38, 120, 34, t("menu.btn.online_coop"), {
         active: COOP_READY, onClick: () => this.goTo("OnlineLobby", { mode: "coop" }),
       }),
-      new MenuButton(this, W / 2 - 50, H / 2 + 40, 100, 30, t("web.back"), { onClick: () => { this.blip.play(); close(); } }),
+      // versus fino a 5 giocatori: parte quando lo decide il primo entrato
+      new MenuButton(this, W / 2 - 60, H / 2 + 6, 120, 34, t("web.online_arena"), {
+        onClick: () => this.goTo("OnlineLobby", { mode: "arena" }),
+      }),
+      new MenuButton(this, W / 2 - 50, H / 2 + 60, 100, 30, t("web.back"), { onClick: () => { this.blip.play(); close(); } }),
     ];
     buttons.forEach((b) => b.setDepth(D + 2));
     this.mpPanel = { buttons, close };

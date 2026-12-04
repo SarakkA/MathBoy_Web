@@ -20,17 +20,23 @@ const CARD_W = 150;
 const CARD_PREVIEW = 130;
 const CARD_Y = 96;
 
+const MODES = ["pvp", "coop", "arena"];
+const TITLES = { pvp: "lobby.mode_versus", coop: "lobby.mode_coop", arena: "web.mode_arena" };
+const CAPACITY = { pvp: 2, coop: 2, arena: 5 };
+
 /** Coda online (online_state.py + lobby_state.py): connessione al server, nome e
  *  modalita', attesa degli altri giocatori. Allo START passa alla partita con la
- *  stessa connessione. data.mode: "pvp" (versus) | "coop".
- *  In versus prima si sceglie l'arena, poi parte la connessione. */
+ *  stessa connessione. data.mode: "pvp" (versus) | "coop" | "arena".
+ *  In versus prima si sceglie l'arena, poi parte la connessione.
+ *  In arena (versus fino a 5, sempre sulla multiplayer_map) la partita la fa partire
+ *  il primo entrato (l'host) col bottone START, appena ci sono abbastanza giocatori. */
 export default class OnlineLobbyScene extends Phaser.Scene {
   constructor() {
     super("OnlineLobby");
   }
 
   init(data) {
-    this.mode = data.mode === "coop" ? "coop" : "pvp";
+    this.mode = MODES.includes(data.mode) ? data.mode : "pvp";
   }
 
   create() {
@@ -41,14 +47,24 @@ export default class OnlineLobbyScene extends Phaser.Scene {
     this.input.setDefaultCursor("default");
     this.isTouch = this.registry.get("inputMode") === "touch";
 
-    shadowText(this, W / 2, 40, "gold24", t(this.mode === "coop" ? "lobby.mode_coop" : "lobby.mode_versus")).setOrigin(0.5);
+    shadowText(this, W / 2, 40, "gold24", t(TITLES[this.mode])).setOrigin(0.5);
     this.status = shadowText(this, W / 2, 80, "gold12", "").setOrigin(0.5);
     this.count = shadowText(this, W / 2, 98, "gold12", "").setOrigin(0.5);
     this.slots = this.add.container(0, 0);
     this.back = new MenuButton(this, W / 2 - 50, H - 50, 100, 30, t("web.back"), { onClick: () => this.leave() });
+    // arena: bottone START (solo per l'host) e una riga che spiega chi lo preme
+    this.hostPid = null;
+    this.minPlayers = 3;
+    this.startSent = false;
+    this.inRoom = false;
+    this.hint = shadowText(this, W / 2, 252, "gold12", "").setOrigin(0.5);
+    this.startBtn = new MenuButton(this, W / 2 - 50, 266, 100, 28, t("web.arena_start"), {
+      onClick: () => this.arenaStart(),
+    }).setVisible(false);
     this.input.on("pointerdown", (p) => {
       this.isTouch = p.wasTouch;
       if (this.back.contains(p.x, p.y)) this.back.onClick();
+      else if (this.startBtn.contains(p.x, p.y)) this.startBtn.onClick();
       else if (this.cards) {
         const card = this.cards.find((c) => c.rect.contains(p.x, p.y));
         if (card) this.chooseArena(card.arena.map);
@@ -59,12 +75,13 @@ export default class OnlineLobbyScene extends Phaser.Scene {
       this.isTouch = false;
       const i = ["1", "2", "3", "4"].indexOf(e.key);
       if (this.cards && this.cards[i]) this.chooseArena(this.cards[i].arena.map);
+      if (e.key === "Enter") this.arenaStart();
     });
 
     this.myId = null;
     this.role = "all";
     this.players = [];       // [{ pid, name, skin }]
-    this.capacity = this.mode === "coop" ? 2 : 2;
+    this.capacity = CAPACITY[this.mode];
     this.leaving = false;
     this.started = false;
     this.animT = 0;
@@ -150,10 +167,15 @@ export default class OnlineLobbyScene extends Phaser.Scene {
         const profile = getProfile();
         // quinto campo: l'arena (solo versus; il server la ignora in coop)
         this.net.send("NAME", profile.name || "Player", profile.skin || 0, this.mode, this.chosenMap);
-        this.status.setText(t(this.mode === "coop" ? "lobby.waiting_players" : "lobby.waiting_opponent"));
+        this.status.setText(t(this.mode === "pvp" ? "lobby.waiting_opponent" : "lobby.waiting_players"));
       } else if (type === "LOBBY") {
-        // LOBBY|presenti|capienza|pid:nome:skin;...
+        // LOBBY|presenti|capienza|pid:nome:skin;...   (arena: ...|host|minimo)
         this.capacity = Number(f[1]) || this.capacity;
+        if (f.length > 3) {
+          this.hostPid = Number(f[3]);
+          this.minPlayers = Number(f[4]) || this.minPlayers;
+        }
+        this.startSent = false;
         this.players = (f[2] || "").split(";").filter(Boolean).map((entry) => {
           const a = entry.indexOf(":");
           const b = entry.lastIndexOf(":");
@@ -172,7 +194,9 @@ export default class OnlineLobbyScene extends Phaser.Scene {
         this.applySkins(f[0] || "");
         this.drawSlots();
       } else if (type === "WAITING") {
-        this.status.setText(t("lobby.opponent_found"));
+        // la stanza e' nata: da qui niente piu' START
+        this.inRoom = true;
+        this.status.setText(t(this.mode === "arena" ? "lobby.starting" : "lobby.opponent_found"));
       } else if (type === "ROLE") {
         this.role = f[0];
       } else if (type === "MODE") {
@@ -199,7 +223,37 @@ export default class OnlineLobbyScene extends Phaser.Scene {
       }
     }
     if (this.myId !== null) this.count.setText(`${this.players.length} / ${this.capacity}`);
+    this.updateArenaStart(dt);
     this.animateSlots(dt);
+  }
+
+  get isHost() {
+    return this.mode === "arena" && this.myId !== null && this.hostPid === this.myId;
+  }
+
+  canArenaStart() {
+    return this.isHost && !this.inRoom && !this.startSent && this.players.length >= this.minPlayers;
+  }
+
+  /** l'host fa partire l'arena (click su START o Invio); il server ricontrolla tutto */
+  arenaStart() {
+    if (!this.canArenaStart() || this.leaving || this.started) return;
+    this.startSent = true;
+    this.sound.play("blip_sfx", { volume: 0.25 });
+    this.net.send("ARENA_START");
+  }
+
+  updateArenaStart(dt) {
+    if (this.mode !== "arena") return;
+    const show = this.isHost && !this.inRoom;
+    this.startBtn.setVisible(show);
+    this.startBtn.active = this.canArenaStart();
+    this.startBtn.update(dt, this.input.activePointer, this.isTouch);
+    let hint = "";
+    if (this.myId !== null && this.hostPid !== null && !this.inRoom) {
+      hint = this.isHost ? t("web.arena_host_hint", { v: this.minPlayers }) : t("web.arena_wait_host");
+    }
+    this.hint.setText(hint);
   }
 
   applySkins(text) {
@@ -232,6 +286,9 @@ export default class OnlineLobbyScene extends Phaser.Scene {
       this.slots.add(spr);
       this.sprites.push({ spr, skin, row });
       this.slots.add(this.add.bitmapText(x + SLOT_W / 2, 222, "gold12", p.name).setOrigin(0.5).setTint(me ? 0xffc800 : 0xffffff));
+      if (this.mode === "arena" && p.pid === this.hostPid) {
+        this.slots.add(this.add.bitmapText(x + SLOT_W / 2, 121, "gold10", t("web.arena_host")).setOrigin(0.5).setTint(0xffc800));
+      }
     }
   }
 
