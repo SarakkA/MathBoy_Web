@@ -10,7 +10,13 @@
 const PROJECT_ID = "mathboy2-38ef3";
 const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
 const TIMEOUT_MS = 5000;
-const CACHE_TTL_MS = 30000;
+// Le letture si pagano a documento: una classifica letta resta buona 10 minuti, anche
+// ricaricando la pagina (localStorage). I propri punteggi ci entrano subito (sendScore),
+// quelli degli altri giocatori si vedono con al massimo 10 minuti di ritardo.
+const CACHE_TTL_MS = 10 * 60 * 1000;
+// oltre il TTL una classifica si rilegge, ma resta da mostrare se Firestore non risponde
+const CACHE_KEEP_MS = 24 * 60 * 60 * 1000;
+const STORAGE_KEY = "mathboy.rankCache";
 
 /** nomi delle modalita' su Firestore: chiavi condivise col desktop, MAI tradurle */
 export const MODE = {
@@ -24,8 +30,42 @@ export const MODE = {
   ONE_MINUTE: "1 Minute",
 };
 
-// (mode|field|dir|limit) -> { time, rows }: non si interroga il db a ogni apertura
-const cache = new Map();
+// (mode|field|dir|limit) -> { time, rows }: non si interroga il db a ogni apertura.
+// Copia in memoria di quella salvata nel browser (se il browser non la permette,
+// per esempio in navigazione privata su alcuni browser, resta solo in memoria)
+const cache = loadCache();
+
+function loadCache() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    const now = Date.now();
+    return new Map(Object.entries(saved).filter(([, e]) => e && Array.isArray(e.rows) && now - e.time < CACHE_KEEP_MS));
+  } catch {
+    return new Map();
+  }
+}
+
+function saveCache() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(cache)));
+  } catch { /* storage pieno o non disponibile: resta la cache in memoria */ }
+}
+
+/** il punteggio appena salvato entra nelle classifiche gia' in cache di quella modalita',
+ *  al suo posto: niente rilettura per vederlo */
+function insertIntoCache(mode, row) {
+  for (const [key, entry] of cache) {
+    const [m, field, dir, limit] = key.split("|");
+    if (m !== mode || typeof row[field] !== "number") continue;
+    const better = (a, b) => (dir === "ASCENDING" ? a[field] < b[field] : a[field] > b[field]);
+    const rows = entry.rows.slice();
+    let i = rows.findIndex((r) => better(row, r));
+    if (i < 0) i = rows.length;
+    rows.splice(i, 0, row);
+    entry.rows = rows.slice(0, Number(limit));
+  }
+  saveCache();
+}
 
 async function post(url, body) {
   const ctrl = new AbortController();
@@ -86,7 +126,7 @@ export async function sendScore(name, mode, stats) {
     console.warn(`Classifica: punteggio ${mode} non inviato (${e.message || e})`);
     return false;
   }
-  for (const key of cache.keys()) if (key.startsWith(`${mode}|`)) cache.delete(key);
+  insertIntoCache(mode, { name, mode, ...stats });
   return true;
 }
 
@@ -117,18 +157,44 @@ export async function getTop(mode, field, dir = "DESCENDING", limit = 8) {
     return cached ? cached.rows : null; // meglio dati vecchi che niente
   }
   cache.set(key, { time: Date.now(), rows });
+  saveCache();
   return rows;
 }
 
-const POSITION_DEPTH = 50; // oltre il 50° posto non si dice la posizione
-
 /** Posizione che `value` occupa nella classifica di `mode` (1 = primo): quanti punteggi
  *  sono strettamente migliori, piu' uno. Funziona sia se il punteggio e' gia' stato salvato
- *  sia se no (i pari merito non contano). null se fuori dai primi 50 o classifica non raggiungibile. */
+ *  sia se no (i pari merito non contano). null se la classifica non e' raggiungibile.
+ *
+ *  Non scarica i punteggi: chiede a Firestore solo il conteggio (count), che costa
+ *  1 lettura ogni 1000 documenti contati, cioe' in pratica 1 a partita. */
 export async function getPosition(mode, field, value, dir = "DESCENDING") {
-  const rows = await getTop(mode, field, dir, POSITION_DEPTH);
-  if (!rows) return null;
-  const better = rows.filter((r) => (dir === "ASCENDING" ? r[field] < value : r[field] > value)).length;
-  if (better >= POSITION_DEPTH) return null;
-  return better + 1;
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const filter = (path, op, v) => ({ fieldFilter: { field: { fieldPath: path }, op, value: v } });
+  const query = {
+    structuredAggregationQuery: {
+      structuredQuery: {
+        from: [{ collectionId: "scores" }],
+        where: {
+          compositeFilter: {
+            op: "AND",
+            filters: [
+              filter("mode", "EQUAL", { stringValue: mode }),
+              filter(field, dir === "ASCENDING" ? "LESS_THAN" : "GREATER_THAN", toValue(value)),
+            ],
+          },
+        },
+      },
+      aggregations: [{ alias: "better", count: {} }],
+    },
+  };
+  try {
+    const items = await post(`${BASE}:runAggregationQuery`, query);
+    const n = items?.[0]?.result?.aggregateFields?.better;
+    if (!n) throw new Error("risposta senza conteggio");
+    return Number(fromValue(n)) + 1;
+  } catch (e) {
+    // se manca un indice, Firestore lo dice qui con il link per crearlo
+    console.warn(`Classifica ${mode}: posizione non disponibile (${e.message || e})`);
+    return null;
+  }
 }

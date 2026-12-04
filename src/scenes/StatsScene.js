@@ -297,14 +297,14 @@ export default class StatsScene extends Phaser.Scene {
 
   /** punteggio alla classifica online, una volta sola per partita */
   submit(mode, stats) {
-    if (this.data_.submitted) { this.sent = Promise.resolve(false); return; }
+    if (this.data_.submitted) return;
     this.data_.submitted = true;
-    this.sent = sendScore(getProfile().name, mode, stats);
+    sendScore(getProfile().name, mode, stats);
   }
 
-  /** dopo l'invio (cosi' la classifica letta e' gia' aggiornata) chiede la posizione */
+  /** posizione in classifica: conta i punteggi strettamente migliori, quindi non serve
+   *  aspettare l'invio (il proprio punteggio non conta comunque) */
   async loadPosition({ mode, field, value, dir }) {
-    await this.sent;
     const pos = await getPosition(mode, field, value, dir);
     if (!this.sys.isActive()) return;
     this.position = pos;

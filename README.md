@@ -199,6 +199,8 @@ Il nemico (`MathEnemy`) non sa che formula ha: chiama solo queste tre funzioni. 
 
 `src/net/leaderboard.js` parla con Firestore via REST (niente SDK, niente CDN): raccolta `scores`, la stessa che usa il desktop (`src/utils/firebase.py`). I nomi delle modalità su Firestore (`"Survivor"`, `"Letterale"`, `"Mondo Z"`…) sono condivisi col desktop e non vanno tradotti.
 
+**Letture risparmiate** (Firestore le fa pagare a documento): ogni classifica letta resta salvata nel browser per 10 minuti, anche ricaricando la pagina, e il punteggio appena inviato ci entra subito senza rileggerla. La posizione a fine partita è un conteggio (`count`): 1 lettura invece di scaricare i punteggi.
+
 **Provando in locale (`localhost`) i punteggi non vengono inviati**, per non riempire la classifica vera di partite di prova: la schermata finale lo scrive in piccolo, e la console del browser mostra cosa sarebbe stato inviato. La lettura funziona (classifiche e posizione). Per inviarli lo stesso: `?rank=send` nell'indirizzo.
 
 Chi può scrivere cosa lo decidono le regole in `tools/firestore.rules` del progetto Python: solo aggiunte, campi e limiti controllati. Vanno pubblicate dalla console Firebase prima di mettere online questa versione. Il punteggio lo calcola comunque il browser: un punteggio falso ma plausibile resta possibile, e i nomi offensivi si cancellano a mano dalla console.
