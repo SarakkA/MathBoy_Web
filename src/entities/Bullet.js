@@ -1,5 +1,5 @@
 import { BLU, ROSSO, BULLET_SPEED, BULLET_RADIUS, Op } from "../config/settings.js";
-import { shadedBall } from "../core/utils.js";
+import { shadedBall, fitLabel } from "../core/utils.js";
 
 const PULSE_SPEED = 30;   // bullet.py update_pulse
 const PULSE_MIN = 2;
@@ -46,7 +46,7 @@ export default class Bullet {
     const base = this.color === BLU ? "ball_add" : "ball_sub";
     const key = shadedBall(scene, r === BULLET_RADIUS ? base : `${base}_r${r}`, r, this.color);
     this.ball = scene.add.image(x, y, key);
-    this.label = scene.add.bitmapText(x, y, r > BULLET_RADIUS ? "gold16" : "gold12", String(value)).setOrigin(0.5);
+    this.label = fitLabel(scene.add.bitmapText(x, y, r > BULLET_RADIUS ? "gold16" : "gold12", String(value)).setOrigin(0.5), r * 2 + 2);
     const d = r * 2;
     this.rect = new Phaser.Geom.Rectangle(0, 0, d, d);
     this.dead = false;

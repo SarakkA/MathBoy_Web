@@ -52,3 +52,10 @@ export function shadowText(scene, x, y, font, text, color = 0xffffff) {
     destroy() { shadow.destroy(); main.destroy(); },
   };
 }
+
+/** rimpicciolisce un bitmapText largo piu' di maxW (es. "-1/2" dentro una pallina) */
+export function fitLabel(text, maxW) {
+  const w = text.width;
+  if (w > maxW) text.setScale(maxW / w);
+  return text;
+}

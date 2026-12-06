@@ -1,5 +1,5 @@
 import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H, BLU, ROSSO, VIOLA, DEPTH } from "../config/settings.js";
-import { shadedBall, shadowText } from "../core/utils.js";
+import { shadedBall, shadowText, fitLabel } from "../core/utils.js";
 import { t } from "../core/i18n.js";
 
 const CHAPTER_FADE_IN = 0.8;
@@ -169,7 +169,8 @@ export default class Hud {
       return {
         ring: this.fixed(this.scene.add.circle(cx, cy, 12).setStrokeStyle(3, VIOLA)),
         ball: this.fixed(this.scene.add.image(cx, cy, shadedBall(this.scene, "ball_sel", 11, 0xebebeb))),
-        label: this.fixed(this.scene.add.bitmapText(cx, cy, "gold12", String(v)).setOrigin(0.5)),
+        // "-1/2" e' piu' largo della pallina: si rimpicciolisce finche' ci sta
+        label: fitLabel(this.fixed(this.scene.add.bitmapText(cx, cy, "gold12", String(v)).setOrigin(0.5)), 20),
       };
     });
     this.selectorValues = values.join(",");

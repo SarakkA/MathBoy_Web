@@ -127,5 +127,6 @@ export const ALL_MAPS = [
   "versus_map",      // versus online (tools/make_versus_map.py)
   "Freestyle_map",   // 1 Minuto
   "Sistemi_map",     // Sistemi (tools/make_systems_map.py)
+  "Specchio_map",    // Specchio (tools/make_mirror_map.py)
   "menu_map",
 ];

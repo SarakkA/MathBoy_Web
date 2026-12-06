@@ -4,11 +4,18 @@ import { selectedValue, changeValue, cycleValue } from "../core/run.js";
 import InputController from "../core/input.js";
 import { getProfile } from "../core/profile.js";
 import { requiredShots } from "../math/bulletCost.js";
+import Frac from "../math/fraction.js";
 import Player from "../entities/Player.js";
 import Bullet from "../entities/Bullet.js";
 import Coin from "../entities/Coin.js";
 import Hud from "../ui/Hud.js";
 import ChargeFx from "../ui/chargeFx.js";
+
+/** scritta del colpo: "+2", "x1/2", e i negativi tra parentesi "+(-1/2)" */
+export function shotLabel(op, value) {
+  const v = String(value);
+  return v.startsWith("-") ? `${op}(${v})` : `${op}${v}`;
+}
 
 /** Parte comune di tutte le modalita' giocate su una mappa (level_base.py):
  *  mappa e ostacoli, player, sparo con carica di × e ÷, proiettili, monete,
@@ -145,7 +152,9 @@ export default class BaseLevelScene extends Phaser.Scene {
     const run = this.run;
     const allowed = kind === "add" ? run.canAdd : run.canSub;
     // col proiettile "x" niente carica: x·x e ÷x non esistono in questo gioco
-    const canCharge = (kind === "add" ? run.canMul : run.canDiv) && typeof selectedValue(run) === "number";
+    // (i proiettili frazionari della modalita' Specchio invece si caricano)
+    const v = selectedValue(run);
+    const canCharge = (kind === "add" ? run.canMul : run.canDiv) && (typeof v === "number" || v instanceof Frac);
     if (!allowed) return;
     if (canCharge) this.charging[kind] = 0;
     else this.shoot(kind === "add" ? Op.ADD : Op.SUB);
@@ -224,7 +233,7 @@ export default class BaseLevelScene extends Phaser.Scene {
         // stanza sblocca proiettili nuovi e il costo calcolato allo spawn sarebbe gonfiato
         // (le righe dei sistemi non hanno startExpr: li' la precisione non si calcola)
         if (e.solved && e.startExpr) this.run.bulletsRequired = (this.run.bulletsRequired || 0) + requiredShots(e.startExpr, this.run.values);
-        this.floatingText(e.topRight, `${b.op}${b.value}`, b.color);
+        this.floatingText(e.topRight, shotLabel(b.op, b.value), b.color);
         this.onBulletHit(b, e);
         hit = true;
       }

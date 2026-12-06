@@ -31,6 +31,7 @@ export const MODE = {
   // solo web (il desktop non le ha)
   SYSTEMS: "Sistemi",
   COOP: "Coop",
+  MIRROR: "Specchio",
 };
 
 // (mode|field|dir|limit|thenField|thenDir) -> { time, rows }: non si interroga il db a ogni apertura.

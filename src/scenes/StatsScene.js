@@ -196,6 +196,11 @@ export default class StatsScene extends Phaser.Scene {
         onClick: () => this.leave("Rank", { mode: r.ranking.mode }),
       }));
       this.buttons.push(new MenuButton(this, W / 2 + 5, by, 110, 30, "menu", { onClick: () => this.leave("Menu") }));
+    } else if (r.retry) {
+      this.buttons.push(new MenuButton(this, W / 2 - 115, by, 110, 30, t("web.mirror_retry"), {
+        onClick: () => this.leave(r.retry),
+      }));
+      this.buttons.push(new MenuButton(this, W / 2 + 5, by, 110, 30, "menu", { onClick: () => this.leave("Menu") }));
     } else {
       this.buttons.push(new MenuButton(this, W / 2 - 55, by, 110, 30, "menu", { onClick: () => this.leave("Menu") }));
     }
@@ -244,7 +249,8 @@ export default class StatsScene extends Phaser.Scene {
       this.isTouch = false;
       if (this.leaving) return;
       if (!this.buttonsOn) { this.skip(); return; }
-      if (e.key === "r" || e.key === "R" || e.key === "Enter" || e.key === "Escape") this.leave("Menu");
+      if (this.result.retry && (e.key === "r" || e.key === "R")) this.leave(this.result.retry);
+      else if (e.key === "r" || e.key === "R" || e.key === "Enter" || e.key === "Escape") this.leave("Menu");
     });
   }
 
@@ -316,6 +322,27 @@ export default class StatsScene extends Phaser.Scene {
       if (done) {
         r.ranking = { mode: MODE.SYSTEMS, field: "seconds", value: seconds, dir: "ASCENDING" };
         this.submit(MODE.SYSTEMS, { seconds });
+      }
+    } else if (d.mode === "mirror") {
+      // Specchio: in classifica solo chi completa tutte le fasi, per tempo. Chi perde riprova
+      const seconds = Math.floor(d.seconds ?? 0);
+      r.subtitle = t("web.mirror");
+      if (d.won) {
+        r.title = t("stats.level_complete");
+        r.rows = [
+          { render: (v) => t("stats.time", { v: formatDuration(v ?? 0) }), value: seconds },
+          { render: num("stats.equations"), value: d.solved },
+        ];
+        r.ranking = { mode: MODE.MIRROR, field: "seconds", value: seconds, dir: "ASCENDING" };
+        this.submit(MODE.MIRROR, { seconds });
+      } else {
+        r.title = t("stats.game_over");
+        r.rows = [
+          { render: (v) => t("web.mirror_phase_reached", { v: `${v ?? 0} / ${d.phases}` }), value: d.phase },
+          { render: num("stats.equations"), value: d.solved },
+          { render: () => t("web.mirror_no_rank"), value: null, tint: 0xff8080 },
+        ];
+        r.retry = "Mirror";
       }
     } else if (d.mode === "oneminute") {
       r.newRecord = addOneMinuteResult(d.kills);

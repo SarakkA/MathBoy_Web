@@ -105,6 +105,33 @@ function equationLevel(level) {
   }
 }
 
+// --- Specchio (modalita' solo web): equazioni adatte ai proiettili della fase ---
+//   "int"  proiettili 1 2 3 5 o -1 -2 -3 -5: le equazioni di 1 Minuto (livelli 1-3).
+//          Coi negativi × e ÷ cambiano anche il segno: x/2 = 0 ×(-2) da' -x = 0 e
+//          serve un altro ×(-1). E' il "ragiona al contrario" della modalita'
+//   "frac" proiettili 1 1/2 1/3 1/5 (o negativi): equazioni dove contano × e ÷,
+//          perche' sommare mezzi e terzi da soli sarebbe lentissimo
+
+const MIRROR_FACTORS = [2, 3, 5, 6, 10, 15];
+
+export function mirrorEquation(kind) {
+  if (kind !== "frac") return equationLevel(between(1, 3));
+  const r = Math.random();
+  if (r < 0.45) {
+    // a·x = b con soluzione intera: ×(1/a), a piu' passi se a = 6, 10, 15
+    const a = pick(MIRROR_FACTORS);
+    return new Equation(new Linear(a, 0), a * pick(coeffSymmetric(0, 6)));
+  }
+  if (r < 0.8) {
+    // x/a + b = 0: via b a colpi di ±1, poi ÷(1/a)
+    const a = pick([2, 3, 5]);
+    return new Equation(new Linear(new Frac(1, a), pick(coeffSymmetric(0, 4))), 0);
+  }
+  // x + k/d = 0: un colpo da 1/d (o due, o tre)
+  const d = pick([2, 3, 5]);
+  return new Equation(xPlus(new Frac(pick(coeffSymmetric(0, 3)), d)), 0);
+}
+
 // --- Survivor (survivor_state.py): le formule dipendono dai proiettili posseduti ORA ---
 //   numeri:  enemy_number.py   generate_magic_equation
 //   boss:    enemy_equation.py generate_magic_equation

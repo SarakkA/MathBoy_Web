@@ -33,6 +33,7 @@ const RANK_MODES = [
   { mode: MODE.ONE_MINUTE, title: "menu.btn.one_minute", sortBy: "kills", columns: [["Kills", "kills"]] },
   // solo web: Sistemi per tempo (solo partite finite), Coop per squadra ("name + mate")
   { mode: MODE.SYSTEMS, title: "menu.btn.systems", sortBy: "seconds", dir: "ASCENDING", columns: [["Time", "seconds"]] },
+  { mode: MODE.MIRROR, title: "web.mirror", sortBy: "seconds", dir: "ASCENDING", columns: [["Time", "seconds"]] },
   { mode: MODE.COOP, title: "Coop", sortBy: "teamKills", columns: [["Kills", "teamKills"], ["Rev", "revives"], ["Ace", "wipes"]] },
 ];
 

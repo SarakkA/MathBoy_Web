@@ -10,6 +10,7 @@ import MenuBackground, { MenuButton } from "../ui/menuBackground.js";
 const BTN_W = 80;
 const BTN_H = 30;
 const SPACING_X = 20;
+const EXTRA_SPACING_X = 8; // la riga EXTRA ha 7 bottoni: con 20 px non starebbe nei 640
 const SPACING_Y = 40;
 const START_Y = H / 2;
 // modalita' extra del desktop: scene = scena gia' portata sul web, null = ancora da portare
@@ -19,6 +20,7 @@ const EXTRA_ROW = [
   { label: "MultiPlayer", scene: "MP" },     // apre la scelta Sfida / Coop online
   { label: "menu.btn.literal", scene: "Parametric" },
   { label: "menu.btn.systems", scene: "Systems" },
+  { label: "web.mirror", scene: "Mirror" },
   { label: "menu.btn.leaderboards", scene: "Rank" },
 ];
 // personaggio in alto a sinistra che guarda il mouse (menu_state.py animate_skin)
@@ -65,7 +67,7 @@ export default class MenuScene extends Phaser.Scene {
     shadowText(this, W / 2, START_Y + BTN_H + SPACING_Y - 10, "gold12", t("menu.extra")).setOrigin(0.5, 1);
 
     // riga STORIA, collegata da linee (blu se entrambi i mondi sono giocabili)
-    const rowX = (n) => W / 2 - (n * BTN_W + (n - 1) * SPACING_X) / 2;
+    const rowX = (n, gap = SPACING_X) => W / 2 - (n * BTN_W + (n - 1) * gap) / 2;
     const x0 = rowX(STORY_ROW.length);
     const lines = this.add.graphics();
     this.buttons = STORY_ROW.map((w, i) => {
@@ -86,10 +88,10 @@ export default class MenuScene extends Phaser.Scene {
     }
 
     // riga EXTRA: attive solo le modalita' gia' portate (e sbloccate)
-    const x1 = rowX(EXTRA_ROW.length);
+    const x1 = rowX(EXTRA_ROW.length, EXTRA_SPACING_X);
     const extraOpen = isUnlocked("EXTRA");
     this.extras = EXTRA_ROW.map((m, i) =>
-      new MenuButton(this, x1 + i * (BTN_W + SPACING_X), START_Y + BTN_H + SPACING_Y, BTN_W, BTN_H, t(m.label), {
+      new MenuButton(this, x1 + i * (BTN_W + EXTRA_SPACING_X), START_Y + BTN_H + SPACING_Y, BTN_W, BTN_H, t(m.label), {
         active: Boolean(m.scene) && extraOpen,
         onClick: () => this.startMode(m.scene),
       }));
