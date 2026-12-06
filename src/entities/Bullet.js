@@ -11,7 +11,8 @@ export const AURA = { ice: 0x96d7ff, electric: 0xffe65a, fire: 0xff8c28 };
 /** Pallina col numero sopra che va dritta verso il punto mirato (bullet.py).
  *  I colpi caricati (× e ÷) hanno un anello chiaro che pulsa.
  *  opts.speed: velocita' (il Survivor la aumenta con le carte)
- *  opts.effects: { ice, electric, fire } livello delle carte se la pozione e' attiva, altrimenti 0 */
+ *  opts.effects: { ice, electric, fire } livello delle carte se la pozione e' attiva, altrimenti 0
+ *  opts.radius: raggio (piu' grosso durante la furia dell'arena online) */
 export default class Bullet {
   constructor(scene, x, y, targetX, targetY, op, value, opts = {}) {
     this.scene = scene;
@@ -25,6 +26,8 @@ export default class Bullet {
     this.aura = fx.electric ? AURA.electric : fx.fire ? AURA.fire : fx.ice ? AURA.ice : null;
     this.x = x;
     this.y = y;
+    const r = opts.radius || BULLET_RADIUS;
+    this.radius = r;
 
     const speed = opts.speed || BULLET_SPEED;
     let dx = targetX - x;
@@ -37,12 +40,14 @@ export default class Bullet {
     this.dirY = dy / len;
 
     this.pulseT = 0;
-    this.ring = this.charged ? scene.add.circle(x, y, BULLET_RADIUS + PULSE_MIN, this.aura ?? 0xe6e6e6) : null;
-    this.auraCircle = this.aura ? scene.add.circle(x, y, BULLET_RADIUS + 3, this.aura) : null;
-    const key = shadedBall(scene, this.color === BLU ? "ball_add" : "ball_sub", BULLET_RADIUS, this.color);
+    this.ring = this.charged ? scene.add.circle(x, y, r + PULSE_MIN, this.aura ?? 0xe6e6e6) : null;
+    this.auraCircle = this.aura ? scene.add.circle(x, y, r + 3, this.aura) : null;
+    // la texture dipende dal raggio: chiave diversa per i colpi non standard
+    const base = this.color === BLU ? "ball_add" : "ball_sub";
+    const key = shadedBall(scene, r === BULLET_RADIUS ? base : `${base}_r${r}`, r, this.color);
     this.ball = scene.add.image(x, y, key);
-    this.label = scene.add.bitmapText(x, y, "gold12", String(value)).setOrigin(0.5);
-    const d = BULLET_RADIUS * 2;
+    this.label = scene.add.bitmapText(x, y, r > BULLET_RADIUS ? "gold16" : "gold12", String(value)).setOrigin(0.5);
+    const d = r * 2;
     this.rect = new Phaser.Geom.Rectangle(0, 0, d, d);
     this.dead = false;
     this.sync();
@@ -59,14 +64,14 @@ export default class Bullet {
     if (this.ring) {
       this.pulseT += dt * PULSE_SPEED;
       const s = (Math.sin(this.pulseT) + 1) / 2;
-      this.ring.setRadius(BULLET_RADIUS + Math.floor(PULSE_MIN + s * (PULSE_MAX - PULSE_MIN)));
+      this.ring.setRadius(this.radius + Math.floor(PULSE_MIN + s * (PULSE_MAX - PULSE_MIN)));
     }
     this.sync();
   }
 
   sync() {
-    this.rect.x = this.x - BULLET_RADIUS;
-    this.rect.y = this.y - BULLET_RADIUS;
+    this.rect.x = this.x - this.radius;
+    this.rect.y = this.y - this.radius;
     if (this.ring) this.ring.setPosition(this.x, this.y).setDepth(this.y + 19.98);
     if (this.auraCircle) this.auraCircle.setPosition(this.x, this.y).setDepth(this.y + 19.99);
     this.ball.setPosition(this.x, this.y).setDepth(this.y + 20);

@@ -1,7 +1,9 @@
-import { LOGICAL_HEIGHT as H, DEPTH } from "../config/settings.js";
+import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H, DEPTH } from "../config/settings.js";
 import { parseSympy } from "../math/sympyParse.js";
 import MathText from "../ui/mathText.js";
+import FireZone from "../ui/FireZone.js";
 import { shadowText } from "../core/utils.js";
+import { t } from "../core/i18n.js";
 import NetMatchScene from "./NetMatchScene.js";
 
 const SPEED_CAP = 130;          // velocita' massima dopo i bonus da respawn (bullet.py)
@@ -10,6 +12,9 @@ const CHEST_FRAME_TIME = 0.15;
 const POWERUP_BOUNCES = [[0.34, 20], [0.18, 7], [0.10, 2]]; // (durata, altezza): versus_chest.py
 const POWERUP_ICON = { move_speed: 0, bullet_speed: 1, ice: 2 }; // frame in upgrade_icons.png
 const BLINK_TIME = 3;
+const FIRE_BURN_TIME = 2;       // secondi nel fuoco prima di morire (fury.py)
+const BURN_TINT = 0xff7a3a;
+const BURN_BAR_W = 120;
 
 /** Versus online (multiplayer_state3.py): ognuno ha un'equazione sopra la testa e la
  *  risolve sparando all'avversario. Chi risolve l'equazione dell'altro fa una kill;
@@ -30,6 +35,9 @@ export default class VersusScene extends NetMatchScene {
     this.buffs = {};              // kind -> secondi rimanenti (solo i propri)
     this.buffIcons = [];
     this.buffKey = "";
+    this.fireZone = null;         // furia dell'arena: il fuoco che stringe
+    this.burning = new Set();     // pid di chi sta bruciando (lo dice il server)
+    this.burnStart = 0;           // performance.now() di quando ha iniziato a bruciare il proprio player
     this.net.send("SEND_ME_EQ");
   }
 
@@ -68,6 +76,8 @@ export default class VersusScene extends NetMatchScene {
       case "POWERUP_EXPIRED": this.removePowerup(pid, false); break;
       case "BUFF_START": this.onBuff(pid, f[1], Number(f[2]), Number(f[3])); break;
       case "BUFF_END": this.onBuffEnd(pid, f[1]); break;
+      case "FURY_START": this.startFury(f); break;
+      case "BURNING": this.setBurning(pid, f[1] === "1"); break;
       case "PLAYER_SLOWED":
         // il server rallenta chi e' colpito da un proiettile di ghiaccio: lo applico anche
         // alla predizione locale, cosi' il proprio player non "scatta" indietro
@@ -78,6 +88,7 @@ export default class VersusScene extends NetMatchScene {
   }
 
   onDeath(pid) {
+    this.setBurning(pid, false);
     if (pid === this.myId) {
       this.player.startDeath();
       this.charging = { add: null, sub: null };
@@ -182,9 +193,95 @@ export default class VersusScene extends NetMatchScene {
     if (kind === "move_speed") this.speedMult = 1;
   }
 
+  // --- furia dell'arena (MathBoy2/src/network/fury.py) ---
+
+  /** FURY_START|cx|cy|r0|r1|hold|shrink|move_mult */
+  startFury(f) {
+    if (this.fireZone) return;
+    const [cx, cy, r0, r1, hold, shrink, mult] = f.map(Number);
+    if (![cx, cy, r0, r1].every(Number.isFinite)) return;
+    this.fury = true;
+    this.furyMult = mult || 1.4;
+    this.fireZone = new FireZone(this, { cx, cy, r0, r1, hold: hold || 0, shrink: shrink || 0,
+      startAt: this.msgAt });
+
+    // fiamme sui giocatori che bruciano
+    this.burnFx = this.add.particles(0, 0, "px", {
+      speedY: { min: -50, max: -20 }, speedX: { min: -12, max: 12 }, lifespan: { min: 250, max: 500 },
+      scale: { start: 1.8, end: 0.3 }, alpha: { start: 1, end: 0 },
+      tint: [0xffe066, 0xffb02e, 0xff4a1a], emitting: false,
+    }).setDepth(DEPTH.worldFx - 10);
+
+    // velo rosso a schermo per tutta la furia
+    this.furyVeil = this.add.rectangle(0, 0, W, H, 0xff2a10, 0.04).setOrigin(0)
+      .setScrollFactor(0).setDepth(DEPTH.hud - 1);
+
+    // annuncio: "FURIA!" grande e l'invito a restare nella zona
+    const cam = this.cameras.main;
+    cam.shake(300, 0.008);
+    cam.flash(250, 255, 60, 20);
+    const title = this.add.bitmapText(W / 2, H / 2 - 60, "gold48", t("web.fury")).setOrigin(0.5)
+      .setScrollFactor(0).setDepth(DEPTH.overlay).setTint(0xff6a3a);
+    const hint = shadowText(this, W / 2, H / 2 - 28, "gold16", t("web.fury_hint")).setOrigin(0.5, 0.5)
+      .setScrollFactor(0).setDepth(DEPTH.overlay);
+    this.tweens.add({ targets: title, scale: { from: 2.2, to: 1 }, duration: 260, ease: "Back.easeOut" });
+    this.tweens.add({
+      targets: [title, hint.main, hint.shadow], alpha: 0, delay: 2200, duration: 500,
+      onComplete: () => { title.destroy(); hint.destroy(); },
+    });
+
+    // barra "Stai bruciando!" (nascosta finche' non si brucia)
+    this.burnBar = this.add.graphics().setScrollFactor(0).setDepth(DEPTH.hud).setVisible(false);
+    this.burnText = shadowText(this, W / 2, H - 62, "gold16", t("web.burning")).setOrigin(0.5, 0.5)
+      .setScrollFactor(0).setDepth(DEPTH.hud).setAlpha(0);
+    this.burnText.main.setTint(0xff6a3a);
+  }
+
+  setBurning(pid, on) {
+    if (on === this.burning.has(pid)) return;
+    if (on) this.burning.add(pid);
+    else {
+      this.burning.delete(pid);
+      this.playerOf(pid)?.sprite.clearTint();
+    }
+    if (pid === this.myId) {
+      this.burnStart = this.msgAt ?? performance.now();
+      if (on) this.cameras.main.shake(150, 0.004);
+    }
+  }
+
+  updateFury(dt) {
+    if (!this.fireZone) return;
+    this.fireZone.update(dt);
+    this.furyVeil.setAlpha(0.035 + 0.01 * Math.sin(this.time.now / 400));
+
+    // chi brucia lampeggia arancio e fa fiamme ai piedi
+    const blink = Math.floor(this.time.now / 120) % 2 === 0;
+    for (const pid of this.burning) {
+      const p = this.playerOf(pid);
+      if (!p) continue;
+      if (blink) p.sprite.setTint(BURN_TINT); else p.sprite.clearTint();
+      this.burnFx.explode(1, p.hitbox.centerX + (Math.random() - 0.5) * 12, p.hitbox.bottom - Math.random() * 10);
+    }
+
+    // proprio player: barra che si svuota nei 2 s prima di morire
+    const me = this.burning.has(this.myId);
+    this.burnBar.setVisible(me);
+    this.burnText.setAlpha(me ? 0.7 + 0.3 * Math.sin(this.time.now / 80) : 0);
+    if (me) {
+      const k = Math.max(0, 1 - (performance.now() - this.burnStart) / 1000 / FIRE_BURN_TIME);
+      const x = (W - BURN_BAR_W) / 2;
+      const y = H - 50;
+      this.burnBar.clear()
+        .fillStyle(0x191919, 0.8).fillRect(x - 2, y - 2, BURN_BAR_W + 4, 10)
+        .fillStyle(0xff4a1a, 1).fillRect(x, y, Math.round(BURN_BAR_W * k), 6);
+    }
+  }
+
   // --- ciclo ---
 
   updateMode(dt) {
+    this.updateFury(dt);
     // equazioni sopra la testa
     for (const [pid, text] of this.equations) {
       const p = this.playerOf(pid);

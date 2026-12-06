@@ -49,11 +49,7 @@ export default class CoopScene extends NetMatchScene {
   }
 
   statsData(rank, f) {
-    return { mode: "coop", teamKills: Number(f[1]) || 0, wipes: Number(f[2]) || 0 };
-  }
-
-  kdLabel(me) {
-    return `K ${me.kills}  D ${me.deaths}`;
+    return { mode: "coop", teamKills: Number(f[1]) || 0, wipes: Number(f[2]) || 0, players: this.matchPlayers(rank) };
   }
 
   // --- messaggi ---

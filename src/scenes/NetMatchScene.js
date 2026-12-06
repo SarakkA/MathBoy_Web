@@ -6,6 +6,7 @@ import { getProfile } from "../core/profile.js";
 import { shadowText } from "../core/utils.js";
 import Player from "../entities/Player.js";
 import Bullet from "../entities/Bullet.js";
+import NetScoreboard from "../ui/NetScoreboard.js";
 import BaseLevelScene from "./BaseLevelScene.js";
 
 export const NET_MAP = "multiplayer_map";
@@ -28,6 +29,9 @@ export default class NetMatchScene extends BaseLevelScene {
     this.net = data.net;
     this.myId = data.myId;
     this.duration = data.duration || 300;
+    // istante (performance.now) in cui e' arrivato lo START: il timer si calcola da
+    // qui e non sommando i dt, che in una scheda in background si fermano
+    this.startAt = data.startAt ?? performance.now();
     this.role = data.role || "all";
     this.netMode = data.mode || "pvp";  // pvp | coop | arena
     this.names = { ...(data.names || {}) };
@@ -42,7 +46,8 @@ export default class NetMatchScene extends BaseLevelScene {
     const name = this.cache.json.exists(`map_${this.mapName}`) ? this.mapName : NET_MAP;
     const L = this.createMap(name);
     this.createCommon(L, {
-      hud: { coins: false },
+      // niente nome in alto a sinistra: i nomi di tutti stanno nel tabellone (NetScoreboard)
+      hud: { coins: false, playerName: "" },
       handlers: { canRestart: () => false },
     });
     this.hpBar.setVisible(false);
@@ -58,6 +63,8 @@ export default class NetMatchScene extends BaseLevelScene {
     this.lastInput = "";
     this.baseSpeed = PLAYER_SPEED;
     this.speedMult = 1;
+    this.furyMult = 1;             // furia dell'arena: lo imposta FURY_START (VersusScene)
+    this.fury = false;
     this.slowTimer = 0;
     this.ended = false;
     this.lost = false;
@@ -65,7 +72,8 @@ export default class NetMatchScene extends BaseLevelScene {
     const hudText = (x, y, font) => shadowText(this, x, y, font, "").setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH.hud);
     this.timerText = hudText(W - 50, 8, "gold16");
     this.pingText = hudText(W - 50, 28, "gold10");
-    this.kdText = hudText(W - 50, 40, "gold12");
+    // nomi e kill della stanza: tabellone (versus/coop) o mini classifica (arena)
+    this.scoreboard = new NetScoreboard(this, this.netMode === "arena" ? "arena" : this.netMode === "coop" ? "coop" : "versus", this.myId);
     this.bigCount = this.add.bitmapText(W / 2, H / 2 - 40, "gold48", "").setOrigin(0.5).setScrollFactor(0)
       .setDepth(DEPTH.overlay - 1).setAlpha(0.6);
     this.banner = shadowText(this, W / 2, H / 2 - 10, "gold24", "").setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH.overlay);
@@ -270,13 +278,15 @@ export default class NetMatchScene extends BaseLevelScene {
   }
 
   onSpawnBullet(f) {
-    const [bid, x, y, dx, dy, opName, value, speed, ice] = f;
+    // il decimo campo (raggio) arriva solo durante la furia dell'arena
+    const [bid, x, y, dx, dy, opName, value, speed, ice, radius] = f;
     const op = OPS[opName];
     const nx = Number(x);
     const ny = Number(y);
     if (op === undefined || !Number.isFinite(nx) || !Number.isFinite(ny)) return;
     const b = new Bullet(this, nx, ny, nx + Number(dx), ny + Number(dy), op, Number(value),
-      { speed: Number(speed) || 150, effects: { ice: ice === "1" ? 1 : 0, electric: 0, fire: 0 } });
+      { speed: Number(speed) || 150, radius: Number(radius) || undefined,
+        effects: { ice: ice === "1" ? 1 : 0, electric: 0, fire: 0 } });
     this.netBullets.set(Number(bid), b);
   }
 
@@ -317,7 +327,25 @@ export default class NetMatchScene extends BaseLevelScene {
   }
 
   statsData(rank) {
-    return { mode: "versus", rank };
+    return { mode: "versus", arena: this.netMode === "arena", rank, players: this.matchPlayers(rank) };
+  }
+
+  /** la classifica del server (solo nomi) con pid, personaggio e uccisioni di ognuno, per
+   *  disegnarli nella schermata finale. Il nome si abbina al pid; a nomi uguali decide il
+   *  numero di morti (SCORES), poi l'ordine. Stesso ordine della classifica */
+  matchPlayers(rank) {
+    const pids = [...new Set([this.myId, ...Object.keys(this.names), ...Object.keys(this.scores)].map(Number))];
+    const used = new Set();
+    return rank.map((r) => {
+      const cands = pids.filter((pid) => !used.has(pid) && (this.names[pid] ?? "") === r.name);
+      const pid = cands.find((c) => this.scores[c]?.deaths === r.deaths) ?? cands[0] ?? null;
+      if (pid !== null) used.add(pid);
+      const sc = pid !== null ? this.scores[pid] : null;
+      return {
+        pid, name: r.name, skin: pid !== null ? this.skinOf(pid) : 0,
+        kills: r.kills ?? sc?.kills ?? 0, deaths: r.deaths, isMe: pid === this.myId,
+      };
+    });
   }
 
   /** server spento o stanza chiusa: messaggio e ritorno al menu */
@@ -340,7 +368,11 @@ export default class NetMatchScene extends BaseLevelScene {
     const dt = Math.min(delta / 1000, 0.05);
     this.hud.update(dt, this.input.activePointer);
 
-    for (const [type, ...f] of this.net.drain()) this.handleMessage(type, f);
+    for (const msg of this.net.drain()) {
+      const [type, ...f] = msg;
+      this.msgAt = msg.at ?? performance.now();   // arrivo del messaggio in gestione
+      this.handleMessage(type, f);
+    }
     if (this.net.status === "closed" && !this.ended) this.connectionLost(t("web.net_lost"));
 
     // proprio player: predizione locale (il server ha comunque l'ultima parola)
@@ -348,7 +380,7 @@ export default class NetMatchScene extends BaseLevelScene {
     const aim = this.controls.getAim(c);
     const move = this.canAct() ? this.controls.getMove() : { x: 0, y: 0 };
     if (this.slowTimer > 0) this.slowTimer = Math.max(0, this.slowTimer - dt);
-    this.player.speed = this.baseSpeed * this.speedMult * (this.slowTimer > 0 ? 0.5 : 1);
+    this.player.speed = this.baseSpeed * this.speedMult * this.furyMult * (this.slowTimer > 0 ? 0.5 : 1);
     this.player.update(dt, move, aim, this.playerObstacles);
     if (this.canAct()) this.sendInput(dt, move, aim);
     this.controls.update(false);
@@ -406,9 +438,15 @@ export default class NetMatchScene extends BaseLevelScene {
   }
 
   updateNetHud(dt) {
-    if (!this.ended) this.matchTimer = Math.max(0, this.matchTimer - dt);
+    if (!this.ended) this.matchTimer = Math.max(0, this.duration - (performance.now() - this.startAt) / 1000);
     const s = Math.ceil(this.matchTimer);
     this.timerText.setText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
+    if (this.fury && !this.ended) {
+      // furia: timer rosso che pulsa
+      const k = 1 + 0.12 * Math.max(0, Math.sin(this.time.now / 120));
+      this.timerText.main.setTint(0xff5a32).setScale(k);
+      this.timerText.shadow.setScale(k);
+    }
     if (!this.ended && this.matchTimer > 0 && this.matchTimer <= 10) this.bigCount.setText(String(s));
     else this.bigCount.setText("");
     if (!this.ended && this.matchTimer <= 0) this.banner.setText(t("multiplayer.match_over"));
@@ -420,12 +458,17 @@ export default class NetMatchScene extends BaseLevelScene {
       this.pingText.setText(`${ping} ms`);
       this.pingText.main.setTint(ping < 80 ? 0x64dc64 : ping < 150 ? 0xffdc50 : 0xff5050);
     }
-    const me = this.scores[this.myId];
-    this.kdText.setText(me ? this.kdLabel(me) : "");
+    this.scoreboard.update(dt, this.roomPlayers());
   }
 
-  kdLabel(me) {
-    return `K ${me.kills}  D ${me.deaths}`;
+  /** chi e' nella stanza adesso (io + quelli visti nello snapshot), con nome e kill.
+   *  In coop le kill del server sono quelle di squadra, uguali per tutti */
+  roomPlayers() {
+    const pids = [this.myId, ...this.others.keys()];
+    return pids.map((pid) => ({
+      pid, name: this.names[pid] || "", skin: this.skinOf(pid),
+      kills: this.scores[pid]?.kills ?? 0, isMe: pid === this.myId,
+    }));
   }
 }
 

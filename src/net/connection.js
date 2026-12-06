@@ -46,6 +46,9 @@ export default class Connection {
         if (Number.isFinite(sent)) this.ping = Math.max(0, Math.round(performance.now() - sent));
         return;
       }
+      // istante di arrivo: la scena puo' leggere il messaggio molto dopo (scheda in
+      // background, dove il ciclo di Phaser e' fermo) e deve sapere quando e' arrivato
+      parts.at = performance.now();
       this.queue.push(parts);
     };
     ws.onclose = (ev) => {

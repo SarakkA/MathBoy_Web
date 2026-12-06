@@ -29,6 +29,20 @@ const ROW_Y0 = 108;
 const CONFETTI = [0xffd700, 0x6464c8, 0xdc3232, 0x5cd65c, 0xff66cc, 0xffffff];
 const MEDALS = [0xffd700, 0xd2d2e6, 0xcd7f32];
 
+// multiplayer: riquadro con una riga (una colonna per giocatore) e i personaggi sotto
+const MP_PANEL_TOP = 84;
+const MP_PANEL_BOTTOM = 136;
+const MP_LABEL_Y = 100;    // "UCCISIONI   MORTI"
+const MP_NUM_Y = 118;      // i numeri, sotto le etichette
+const MP_STAT_DX = 28;     // distanza delle due statistiche dal centro della colonna
+const MP_FEET = 250;       // piedi dei personaggi
+const MP_SCALE = 2;        // personaggi ingranditi: sono i protagonisti della schermata
+const MP_HEAD = 66;        // dai piedi a sopra la testa (gia' in scala): li' va il "VINCE!"
+const MP_NAME_MAX = 12;    // caratteri del nome sotto il personaggio
+const WIN_IN = 0.4;        // comparsa del "VINCE!" e scurimento degli altri
+const WIN_HOP_EVERY = 0.9; // il vincitore saltella di continuo
+const HOP_TIME = 0.36;
+
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const { Cubic, Back, Bounce, Quadratic } = Phaser.Math.Easing;
 
@@ -43,9 +57,10 @@ const gradeColor = (g) => (g < 6 ? 0xff5a5a : g < 8 ? 0xffd700 : 0x6cf07a);
  *  Survivor: { mode: "survivor", score, runTime, level, kills } -> record e classifica.
  *  Parametrico: { mode: "parametric", score, runTime } -> record e classifica.
  *  1 Minuto: { mode: "oneminute", kills } -> record e classifica.
- *  Versus online: { mode: "versus", rank: [{ name, deaths }] } (classifica per morti);
- *  in arena ogni riga ha anche kills (classifica per kill, decisa dal server).
- *  Coop online: { mode: "coop", teamKills, wipes }. */
+ *  Versus online: { mode: "versus", arena, rank, players: [{ pid, name, skin, kills, deaths, isMe }] }
+ *  (players nell'ordine della classifica del server). Coop online: { mode: "coop", teamKills,
+ *  wipes, players }. Con players la schermata mostra una riga per giocatore nel riquadro e
+ *  sotto i personaggi col nome; il vincitore (in coop tutti) e' evidenziato coi coriandoli. */
 export default class StatsScene extends Phaser.Scene {
   constructor() {
     super("Stats");
@@ -80,20 +95,32 @@ export default class StatsScene extends Phaser.Scene {
       : null;
 
     // --- statistiche: a sinistra se accanto c'e' il timbro del voto ---
+    // (row.x / row.y / row.font / row.group: righe messe a mano, come le colonne del
+    // multiplayer; le righe dello stesso gruppo compaiono insieme)
     const step = r.rows.length > 5 ? 18 : 24;
     const rowX = r.grade != null ? W / 2 - 55 : W / 2;
-    this.rows = r.rows.map((row, i) => ({
-      ...row,
-      start: ROW_START + i * ROW_GAP,
-      x: rowX,
-      obj: this.shadowed(rowX, ROW_Y0 + i * step, "gold16", row.render(row.value == null ? null : 0), row.tint ?? 0xffff64)
-        .setAlpha(0),
-      shown: -1,     // ultimo numero mostrato
-      started: false,
-      popped: false,
-    }));
-    let tNext = ROW_START + Math.max(0, r.rows.length - 1) * ROW_GAP + Math.max(ROW_IN, COUNT_TIME);
+    this.rows = r.rows.map((row, i) => {
+      const x = row.x ?? rowX;
+      const y = row.y ?? ROW_Y0 + i * step;
+      return {
+        ...row,
+        start: ROW_START + (row.group ?? i) * ROW_GAP,
+        x,
+        obj: this.shadowed(x, y, row.font ?? "gold16", row.render(row.value == null ? null : 0), row.tint ?? 0xffff64)
+          .setAlpha(0),
+        shown: -1,     // ultimo numero mostrato
+        started: false,
+        popped: false,
+      };
+    });
+    const groups = r.rows.reduce((m, row, i) => Math.max(m, (row.group ?? i) + 1), 0);
+    let tNext = ROW_START + Math.max(0, groups - 1) * ROW_GAP + Math.max(ROW_IN, COUNT_TIME);
     const rowsBottom = ROW_Y0 + (r.rows.length - 1) * step;
+
+    // --- multiplayer: etichette delle colonne, personaggi e vincitore ---
+    this.fighters = [];
+    this.win = null;
+    if (r.players) tNext = this.createFighters(r, tNext);
 
     // --- timbro del voto (campagna) ---
     this.stamp = null;
@@ -114,9 +141,9 @@ export default class StatsScene extends Phaser.Scene {
     }
 
     // --- pannello scuro dietro le statistiche: si apre mentre atterra il titolo ---
-    const panelBottom = Math.max(rowsBottom, this.stamp ? ROW_Y0 + 70 : 0) + 18;
-    const panelTop = ROW_Y0 - 20;
-    const panelW = this.stamp ? 390 : 340;
+    const panelBottom = r.players ? MP_PANEL_BOTTOM : Math.max(rowsBottom, this.stamp ? ROW_Y0 + 70 : 0) + 18;
+    const panelTop = r.players ? MP_PANEL_TOP : ROW_Y0 - 20;
+    const panelW = r.panelW ?? (this.stamp ? 390 : 340);
     const panelH = panelBottom - panelTop;
     const panel = this.add.graphics()
       .fillStyle(0x000000, 0.28).fillRoundedRect(-panelW / 2, -panelH / 2, panelW, panelH, 8)
@@ -178,16 +205,20 @@ export default class StatsScene extends Phaser.Scene {
     this.titleLanded = false;
 
     // --- il personaggio del giocatore, accanto ai bottoni: fa un salto a ogni statistica ---
-    this.skin = SKINS[getProfile().skin] || SKINS[0];
-    const [texture] = this.skin.anims.idle_down;
-    this.heroX = W / 2 - 160;
-    this.heroGround = H - 18;                      // piedi
-    this.heroShadowEl = this.add.ellipse(this.heroX, this.heroGround, 22, 7, 0x000000, 0.3);
-    this.heroSkinShadow = this.skin.shadow ? this.add.image(this.heroX, 0, "shadow").setOrigin(0.5, 0) : null;
-    this.hero = this.add.sprite(this.heroX, 0, texture, 0).setOrigin(0.5, 0);
-    this.heroFrame = 0;
-    this.heroFrameT = 0;
+    // (nel multiplayer no: ci sono gia' i personaggi di tutti sopra)
+    this.hero = null;
     this.hopT = null;                              // s dall'inizio del salto, null = a terra
+    if (!r.players) {
+      this.skin = SKINS[getProfile().skin] || SKINS[0];
+      const [texture] = this.skin.anims.idle_down;
+      this.heroX = W / 2 - 160;
+      this.heroGround = H - 18;                      // piedi
+      this.heroShadowEl = this.add.ellipse(this.heroX, this.heroGround, 22, 7, 0x000000, 0.3);
+      this.heroSkinShadow = this.skin.shadow ? this.add.image(this.heroX, 0, "shadow").setOrigin(0.5, 0) : null;
+      this.hero = this.add.sprite(this.heroX, 0, texture, 0).setOrigin(0.5, 0);
+      this.heroFrame = 0;
+      this.heroFrameT = 0;
+    }
 
     // --- input: click / tocco / tasto salta la comparsa; poi R o Invio tornano al menu ---
     this.input.on("pointerdown", (p) => {
@@ -231,6 +262,8 @@ export default class StatsScene extends Phaser.Scene {
       ];
       r.ranking = { mode: MODE.SURVIVOR, field: "level", value: d.level };
       this.submit(MODE.SURVIVOR, { level: d.level, seconds: Math.floor(d.runTime), kills: d.kills ?? 0 });
+    } else if ((d.mode === "versus" || d.mode === "coop") && d.players?.length) {
+      this.buildMultiplayer(d, r);
     } else if (d.mode === "versus") {
       const me = getProfile().name;
       r.title = t("stats.arena_over");
@@ -295,6 +328,113 @@ export default class StatsScene extends Phaser.Scene {
     return r;
   }
 
+  /** versus / arena / coop: chi ha vinto, titolo dal punto di vista di chi guarda, una
+   *  colonna per giocatore (uccisioni e morti) o le statistiche di squadra in coop.
+   *  Versus: vince chi muore meno, a pari morti e' pareggio. Arena: la classifica del
+   *  server (kill, poi meno morti), a pari merito vincono tutti i primi. Coop: tutti. */
+  buildMultiplayer(d, r) {
+    const num = (key) => (v) => t(key, { v: v ?? "" });
+    const coop = d.mode === "coop";
+    const arena = !coop && (d.arena || d.players.length > 2);
+    const players = d.players.map((p, i) => ({ ...p, rank: i + 1 }));
+    // versus: giocatore 1 a sinistra, giocatore 2 a destra (ordine della stanza)
+    if (!coop && !arena) players.sort((a, b) => (a.pid ?? 99) - (b.pid ?? 99));
+
+    if (coop) {
+      players.forEach((p) => { p.winner = true; });
+    } else if (arena) {
+      const top = d.players[0];
+      players.forEach((p) => { p.winner = p.kills === top.kills && p.deaths === top.deaths; });
+    } else {
+      const min = Math.min(...players.map((p) => p.deaths));
+      const tie = players.filter((p) => p.deaths === min).length > 1;
+      players.forEach((p) => { p.winner = !tie && p.deaths === min; });
+    }
+
+    const me = players.find((p) => p.isMe);
+    const anyWinner = players.some((p) => p.winner);
+    r.title = coop ? t("web.team_win")
+      : !me ? t("stats.arena_over")
+      : me.winner ? t("web.you_win")
+      : anyWinner ? t("web.you_lose") : t("web.draw");
+    r.subtitle = t(coop ? "lobby.mode_coop" : arena ? "web.mode_arena" : "lobby.mode_versus");
+
+    // colonne: una per giocatore, centrate
+    const n = players.length;
+    const cw = Math.min(arena ? 150 : 240, (W - 40) / n);
+    players.forEach((p, i) => { p.x = Math.round(W / 2 + (i - (n - 1) / 2) * cw); });
+    r.players = players;
+    r.arena = arena;
+    r.coop = coop;
+    r.vs = !coop && !arena && n === 2;
+    r.panelW = coop ? 420 : Math.min(W - 24, n * cw + 30);
+
+    if (coop) {
+      // in coop si vince insieme: nel riquadro le statistiche della squadra
+      r.rows = [
+        { render: num("stats.team_kills"), value: d.teamKills ?? 0, x: W / 2 - 95, y: MP_NUM_Y - 8, group: 0 },
+        { render: num("stats.team_wipes"), value: d.wipes ?? 0, x: W / 2 + 95, y: MP_NUM_Y - 8, group: 1 },
+      ];
+    } else {
+      r.rows = players.flatMap((p, i) => [
+        { render: (v) => String(v ?? 0), value: p.kills, x: p.x - MP_STAT_DX, y: MP_NUM_Y, group: i,
+          tint: p.winner ? 0xffd700 : 0xffffff },
+        { render: (v) => String(v ?? 0), value: p.deaths, x: p.x + MP_STAT_DX, y: MP_NUM_Y, group: i,
+          tint: p.winner ? 0xffd700 : 0xffffff },
+      ]);
+    }
+  }
+
+  /** etichette delle colonne, "VS", personaggi col nome e il "VINCE!" sopra i vincitori.
+   *  Ritorna il tempo a cui la comparsa e' finita */
+  createFighters(r, tNext) {
+    this.mpLabels = [];
+    if (!r.coop) {
+      r.players.forEach((p, i) => {
+        for (const [dx, key] of [[-MP_STAT_DX, "web.kills_col"], [MP_STAT_DX, "web.deaths_col"]]) {
+          const label = this.add.bitmapText(p.x + dx, MP_LABEL_Y, "gold10", t(key)).setOrigin(0.5)
+            .setTint(0xa0a0b8).setAlpha(0);
+          this.mpLabels.push({ obj: label, start: ROW_START + i * ROW_GAP });
+        }
+      });
+    }
+    this.vsText = r.vs ? this.shadowed(W / 2, (MP_LABEL_Y + MP_NUM_Y) / 2, "gold24", "VS", 0xff6a3a).setAlpha(0) : null;
+
+    r.players.forEach((p, i) => {
+      const skin = SKINS[p.skin] || SKINS[0];
+      const [texture] = skin.anims.idle_down;
+      // anello dorato sotto i piedi del vincitore
+      const glow = this.add.ellipse(p.x, MP_FEET, 64, 18, 0xffd700, 0.16).setStrokeStyle(2, 0xffe066, 0.9).setAlpha(0);
+      const shadow = this.add.ellipse(p.x, MP_FEET, 22 * MP_SCALE, 7 * MP_SCALE, 0x000000, 0.3).setAlpha(0);
+      const skinShadow = skin.shadow
+        ? this.add.image(p.x, 0, "shadow").setOrigin(0.5, 0).setScale(MP_SCALE).setAlpha(0) : null;
+      const sprite = this.add.sprite(p.x, 0, texture, 0).setOrigin(0.5, 0).setScale(MP_SCALE).setAlpha(0);
+      const short = p.name.length > MP_NAME_MAX ? `${p.name.slice(0, MP_NAME_MAX - 1)}.` : p.name;
+      const name = this.shadowed(p.x, MP_FEET + 13, "gold12", r.arena ? `${p.rank}. ${short}` : short,
+        p.isMe ? 0xffff64 : 0xffffff).setAlpha(0);
+      const crown = p.winner ? this.shadowed(p.x, MP_FEET - MP_HEAD, "gold16", t("web.winner"), 0xffd700).setScale(0) : null;
+      this.fighters.push({
+        p, skin, shadow, glow, skinShadow, sprite, name, crown,
+        start: ROW_START + (r.coop ? 0 : i) * ROW_GAP,
+        frame: i * 2, frameT: 0, hopClock: i * 0.15,
+      });
+    });
+
+    // coriandoli sui vincitori: uno scoppio e poi una pioggerella che cade su di loro
+    this.winBurst = this.add.particles(0, 0, "px", {
+      angle: { min: -130, max: -50 }, speed: { min: 120, max: 260 }, gravityY: 300,
+      lifespan: { min: 1100, max: 1800 }, scale: { min: 1, max: 2 }, rotate: { min: 0, max: 360 },
+      alpha: { start: 1, end: 0.2 }, tint: CONFETTI, emitting: false,
+    }).setDepth(5);
+    this.winRain = [];
+    const anyWinner = r.players.some((p) => p.winner);
+    if (anyWinner) {
+      this.win = { start: tNext + STAMP_DELAY, done: false };
+      tNext = this.win.start + WIN_IN;
+    }
+    return tNext;
+  }
+
   /** punteggio alla classifica online, una volta sola per partita */
   submit(mode, stats) {
     if (this.data_.submitted) return;
@@ -345,7 +485,8 @@ export default class StatsScene extends Phaser.Scene {
     this.title.setY(Math.round(-40 + (TITLE_Y + 40) * Bounce.Out(kt) + bob));
     if (!this.titleLanded && kt >= 1) {
       this.titleLanded = true;
-      if (loud) {
+      // nel multiplayer i coriandoli sono solo per chi vince (updateFighters)
+      if (loud && !this.result.players) {
         this.poppers[0].explode(45, 30, H + 4);
         this.poppers[1].explode(45, W - 30, H + 4);
         this.coinSfx.play();
@@ -423,6 +564,67 @@ export default class StatsScene extends Phaser.Scene {
     }
     if (this.buttonsOn) for (const b of this.buttons) b.update(dt, this.input.activePointer, this.isTouch);
     this.updateHero(dt);
+    if (this.result.players) this.updateFighters(dt, T, kp, loud);
+  }
+
+  /** multiplayer: etichette, personaggi che entrano con la loro colonna, poi il vincitore */
+  updateFighters(dt, T, kp, loud) {
+    for (const l of this.mpLabels) l.obj.setAlpha(clamp01((T - l.start) / ROW_IN));
+    this.vsText?.setAlpha(kp).setScale(1 + 0.04 * Math.sin(T * 4));
+
+    const win = this.win;
+    let kw = 0;
+    if (win) {
+      kw = clamp01((T - win.start) / WIN_IN);
+      if (kw > 0 && !win.done) {
+        win.done = true;
+        if (loud) {
+          this.coinSfx.play();
+          this.cameras.main.shake(120, 0.005);
+        }
+        for (const f of this.fighters) {
+          if (!f.p.winner) continue;
+          if (loud) this.winBurst.explode(40, f.p.x, MP_FEET - 40);
+          this.winRain.push(this.add.particles(0, 0, "px", {
+            x: { min: f.p.x - 40, max: f.p.x + 40 }, y: MP_FEET - 110,
+            speedY: { min: 25, max: 55 }, speedX: { min: -12, max: 12 }, gravityY: 20,
+            lifespan: { min: 1600, max: 2400 }, scale: { min: 1, max: 1.8 }, rotate: { min: 0, max: 360 },
+            alpha: { start: 1, end: 0 }, tint: CONFETTI, frequency: 90,
+          }).setDepth(5));
+        }
+      }
+    }
+
+    for (const f of this.fighters) {
+      const skin = f.skin;
+      f.frameT += dt;
+      if (f.frameT >= skin.frameTime) { f.frameT = 0; f.frame++; }
+      const [, row, flip, count] = skin.anims.idle_down;
+      f.sprite.setFrame(row * skin.cols + (f.frame % count)).setFlipX(flip);
+
+      // entrata: cade un poco dall'alto insieme alla sua colonna
+      const ke = clamp01((T - f.start) / ROW_IN);
+      const drop = (1 - Cubic.Out(ke)) * -18;
+      // vincitore: saltella; gli altri si scuriscono quando si scopre chi ha vinto
+      let lift = 0;
+      if (f.p.winner && kw > 0) {
+        f.hopClock += dt;
+        const ph = f.hopClock % WIN_HOP_EVERY;
+        if (ph < HOP_TIME) lift = 16 * Math.sin((Math.PI * ph) / HOP_TIME);
+      }
+      const dim = win && !f.p.winner ? 0.5 * kw : 0;
+      const top = Math.round(MP_FEET - 43 * MP_SCALE - lift + drop); // piedi a 43 px dall'alto del frame
+      f.sprite.setY(top).setAlpha(ke * (1 - dim));
+      if (dim > 0) f.sprite.setTint(0x8c8ca0); else f.sprite.clearTint();
+      f.skinShadow?.setY(top).setAlpha(ke * (1 - dim));
+      const ks = 1 - lift / 40;
+      f.shadow.setSize(22 * MP_SCALE * ks, 7 * MP_SCALE * ks).setAlpha(0.3 * ke * ks);
+      f.name.setAlpha(ke * (1 - dim));
+      if (f.p.winner) {
+        f.glow.setAlpha(kw * (0.7 + 0.3 * Math.sin(T * 5)));
+        f.crown?.setScale(kw >= 1 ? 1 + 0.06 * Math.sin(T * 5) : Back.Out(kw)).setY(MP_FEET - MP_HEAD - lift);
+      }
+    }
   }
 
   /** salto di gioia del personaggio (se e' gia' in aria riparte da terra) */
@@ -431,13 +633,13 @@ export default class StatsScene extends Phaser.Scene {
   }
 
   updateHero(dt) {
+    if (!this.hero) return;
     const skin = this.skin;
     this.heroFrameT += dt;
     if (this.heroFrameT >= skin.frameTime) { this.heroFrameT = 0; this.heroFrame++; }
     const [, row, flip, count] = skin.anims.idle_down;
     this.hero.setFrame(row * skin.cols + (this.heroFrame % count)).setFlipX(flip);
 
-    const HOP_TIME = 0.36;
     let lift = 0;
     if (this.hopT !== null) {
       this.hopT += dt;
