@@ -44,6 +44,17 @@ const WIN_HOP_EVERY = 0.9; // il vincitore saltella di continuo
 const HOP_TIME = 0.36;
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+/** hash FNV-1a a 32 bit in esadecimale: nomi qualsiasi (lettere accentate, ecc.) dentro
+ *  un ID di documento Firestore corto e pulito */
+function hashText(s) {
+  let h = 0x811c9dc5;
+  for (const ch of s) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
 const { Cubic, Back, Bounce, Quadratic } = Phaser.Math.Easing;
 
 /** colore del voto: rosso sotto il 6, oro fino al 7.5, verde dall'8 */
@@ -293,12 +304,19 @@ export default class StatsScene extends Phaser.Scene {
       r.ranking = { mode: MODE.PARAMETRIC, field: "coins", value: d.score };
       this.submit(MODE.PARAMETRIC, { coins: d.score, seconds: Math.floor(d.runTime) });
     } else if (d.mode === "systems") {
-      r.title = d.solved >= d.total ? t("stats.level_complete") : t("stats.game_over");
+      const done = d.solved >= d.total;
+      const seconds = Math.floor(d.runTime);
+      r.title = done ? t("stats.level_complete") : t("stats.game_over");
       r.subtitle = t("menu.btn.systems");
       r.rows = [
         { render: (v) => t("stats.systems", { v: `${v ?? 0} / ${d.total}` }), value: d.solved },
-        { render: (v) => t("stats.time", { v: formatDuration(v ?? 0) }), value: Math.floor(d.runTime) },
+        { render: (v) => t("stats.time", { v: formatDuration(v ?? 0) }), value: seconds },
       ];
+      // classifica per tempo: solo le partite finite (una persa a meta' sarebbe "piu' veloce")
+      if (done) {
+        r.ranking = { mode: MODE.SYSTEMS, field: "seconds", value: seconds, dir: "ASCENDING" };
+        this.submit(MODE.SYSTEMS, { seconds });
+      }
     } else if (d.mode === "oneminute") {
       r.newRecord = addOneMinuteResult(d.kills);
       r.title = t("stats.level_complete");
@@ -323,7 +341,8 @@ export default class StatsScene extends Phaser.Scene {
         { render: num("stats.accuracy"), value: accuracy },
       ];
       r.grade = computeGrade(run);
-      r.ranking = { mode: MODE[run.world], field: "seconds", value: seconds, dir: "ASCENDING" };
+      // per voto, a pari voto chi ha fatto prima (come RankScene)
+      r.ranking = { mode: MODE[run.world], field: "grade", value: r.grade, then: ["seconds", "ASCENDING", seconds] };
       this.submit(MODE[run.world], { seconds, coins: run.score, accuracy, grade: r.grade });
     }
     return r;
@@ -383,6 +402,7 @@ export default class StatsScene extends Phaser.Scene {
       r.rows = cols.map(([, value], i) => ({
         render: (v) => String(v ?? 0), value: value ?? 0, x: r.coopCols[i].x, y: MP_NUM_Y, group: i,
       }));
+      this.submitCoop(d, r);
     } else {
       r.rows = players.flatMap((p, i) => [
         { render: (v) => String(v ?? 0), value: p.kills, x: p.x - MP_STAT_DX, y: MP_NUM_Y, group: i,
@@ -457,10 +477,29 @@ export default class StatsScene extends Phaser.Scene {
     sendScore(getProfile().name, mode, stats);
   }
 
+  /** coop: un documento per squadra, con i due nomi (in ordine alfabetico: name e mate).
+   *  Lo inviano tutti e due i giocatori con lo stesso ID, ricavato da nomi e statistiche
+   *  (uguali per entrambi: vengono dal MATCH_ENDED del server): il secondo invio trova il
+   *  documento gia' creato e non lo duplica. Funziona anche se il compagno gioca dal .exe,
+   *  che non invia niente. Una squadra che rifa' identiche kill, ace e rianimazioni non
+   *  entra due volte, e in classifica sarebbe comunque la stessa riga. */
+  submitCoop(d, r) {
+    if (d.players.length !== 2) return;
+    const teamKills = d.teamKills ?? 0;
+    const wipes = d.wipes ?? 0;
+    const revives = d.revives ?? 0;
+    const [name, mate] = d.players.map((p) => String(p.name || "?").slice(0, 16)).sort();
+    r.ranking = { mode: MODE.COOP, field: "teamKills", value: teamKills };
+    if (this.data_.submitted) return;
+    this.data_.submitted = true;
+    const id = `coop_${hashText(`${name}\n${mate}`)}_${teamKills}_${wipes}_${revives}`;
+    sendScore(name, MODE.COOP, { mate, teamKills, wipes, revives }, { id });
+  }
+
   /** posizione in classifica: conta i punteggi strettamente migliori, quindi non serve
    *  aspettare l'invio (il proprio punteggio non conta comunque) */
-  async loadPosition({ mode, field, value, dir }) {
-    const pos = await getPosition(mode, field, value, dir);
+  async loadPosition({ mode, field, value, dir, then }) {
+    const pos = await getPosition(mode, field, value, dir, then);
     if (!this.sys.isActive()) return;
     this.position = pos;
     if (pos) this.positionText.setText(t("web.rank_position", { v: pos }));

@@ -13,9 +13,11 @@ const NAME_X = 145;
 const TABLE_RIGHT = 530;
 const COL_STEP = 62;
 
+// campagna: per voto, a pari voto (vanno a mezzi punti: capita spesso) chi ha fatto prima.
+// Il voto come prima colonna, quella che decide l'ordine
 const CAMPAIGN = {
-  sortBy: "seconds", dir: "ASCENDING",
-  columns: [["Time", "seconds"], ["Coin", "coins"], ["Acc", "accuracy"], ["rank.grade_col", "grade"]],
+  sortBy: "grade", dir: "DESCENDING", then: ["seconds", "ASCENDING"],
+  columns: [["rank.grade_col", "grade"], ["Time", "seconds"], ["Coin", "coins"], ["Acc", "accuracy"]],
 };
 
 // come RANK_MODES di rank_state.py: campo di ordinamento, verso e colonne [etichetta, campo].
@@ -29,7 +31,19 @@ const RANK_MODES = [
   { mode: MODE.QX, title: "rank.world_qx", ...CAMPAIGN },
   { mode: MODE.EQ, title: "rank.world_eq", ...CAMPAIGN },
   { mode: MODE.ONE_MINUTE, title: "menu.btn.one_minute", sortBy: "kills", columns: [["Kills", "kills"]] },
+  // solo web: Sistemi per tempo (solo partite finite), Coop per squadra ("name + mate")
+  { mode: MODE.SYSTEMS, title: "menu.btn.systems", sortBy: "seconds", dir: "ASCENDING", columns: [["Time", "seconds"]] },
+  { mode: MODE.COOP, title: "Coop", sortBy: "teamKills", columns: [["Kills", "teamKills"], ["Rev", "revives"], ["Ace", "wipes"]] },
 ];
+
+const NAME_MAX = 16;
+const TEAM_NAME_MAX = 10; // per nome, in coop: "Nome1 + Nome2" deve stare prima delle colonne
+
+/** nome della riga: in coop i due della squadra */
+function rowName(r) {
+  if (r.mate == null) return String(r.name ?? "").slice(0, NAME_MAX);
+  return `${String(r.name ?? "").slice(0, TEAM_NAME_MAX)} + ${String(r.mate).slice(0, TEAM_NAME_MAX)}`;
+}
 
 function cell(field, value) {
   if (field === "seconds") return value == null ? "-" : formatDuration(value);
@@ -104,7 +118,7 @@ export default class RankScene extends Phaser.Scene {
 
     // se nel frattempo si cambia modalita' o si esce, la risposta vecchia si butta
     const id = ++this.requestId;
-    const rows = await getTop(cfg.mode, cfg.sortBy, cfg.dir || "DESCENDING", ROWS);
+    const rows = await getTop(cfg.mode, cfg.sortBy, cfg.dir || "DESCENDING", ROWS, cfg.then);
     if (id !== this.requestId || !this.sys.isActive()) return;
 
     if (rows === null) this.status.setText(t("web.rank_offline"));
@@ -129,9 +143,11 @@ export default class RankScene extends Phaser.Scene {
 
     rows.forEach((r, row) => {
       const y = ROW_Y + row * ROW_STEP;
-      const tint = r.name && r.name === this.myName ? 0xffd700 : 0xffffff; // i propri punteggi in oro
+      // i propri punteggi in oro (in coop anche quelli fatti in squadra con altri)
+      const mine = this.myName && (r.name === this.myName || r.mate === this.myName);
+      const tint = mine ? 0xffd700 : 0xffffff;
       text(POS_X, y, String(row + 1), tint);
-      text(NAME_X, y, String(r.name ?? "").slice(0, 16), tint);
+      text(NAME_X, y, rowName(r), tint);
       cfg.columns.forEach(([, field], i) => text(colX(i), y, cell(field, r[field]), tint, 1));
     });
     this.table = this.add.container(0, 0, objs);
