@@ -18,6 +18,7 @@
       right: env(safe-area-inset-right, 0px);
       bottom: env(safe-area-inset-bottom, 0px);
       left: env(safe-area-inset-left, 0px);
+      overflow: hidden; /* durante una rotazione il canvas non deve spostare la pagina */
     }
     /* il cursore lo nascondono le scene di gioco (src/core/input.js), che disegnano il mirino */
     canvas { display: block; }

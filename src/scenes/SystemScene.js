@@ -5,7 +5,6 @@ import { newSystemRun } from "../core/run.js";
 import { getProfile } from "../core/profile.js";
 import { generateSystem, LEVELS } from "../math/systemXY.js";
 import SystemEnemy from "../entities/enemies/SystemEnemy.js";
-import { setMathFonts } from "../ui/mathText.js";
 import Door from "../entities/Door.js";
 import BaseLevelScene from "./BaseLevelScene.js";
 
@@ -23,9 +22,6 @@ const BANNER_MS = 2600;  // annuncio del proiettile z
 const COUNT_BOX = { x: 8, y: 46, w: 92, h: 34 };
 const PIP_GAP = 14;
 const GOLD = 0xffd700;
-// font delle formule: Trebuchet senza sfumature (tools/make_formula_font.py), dove il 3 del Gold
-// sembrava un 8. Solo in questa modalita': le altre restano col Gold
-const FORMULA_FONTS = { int: "trebuc16", frac: "trebuc12", small: "trebuc10" };
 
 /** Modalita' Sistemi (solo web): una serie di sistemi lineari, uno alla volta, prima 2x2 in
  *  x e y con i proiettili -1, 2, 3, x, y, poi 3x3: col primo arriva il proiettile z.
@@ -71,8 +67,6 @@ export default class SystemScene extends BaseLevelScene {
     this.timerText = shadowText(this, W / 2, 9, "gold16", "0:00").setOrigin(0.5, 0)
       .setScrollFactor(0).setDepth(DEPTH.hud);
     this.createCounter(hudBox);
-    setMathFonts(FORMULA_FONTS);
-    this.events.once("shutdown", () => setMathFonts(null));
     this.spawnNext();
   }
 

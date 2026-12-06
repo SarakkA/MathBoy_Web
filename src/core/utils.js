@@ -47,6 +47,8 @@ export function shadowText(scene, x, y, font, text, color = 0xffffff) {
     setAlpha(a) { shadow.setAlpha(a); main.setAlpha(a); return this; },
     setDepth(d) { shadow.setDepth(d); main.setDepth(d + 0.01); return this; },
     setScrollFactor(f) { shadow.setScrollFactor(f); main.setScrollFactor(f); return this; },
+    setPosition(px, py) { shadow.setPosition(px + 1, py + 1); main.setPosition(px, py); return this; },
+    setVisible(v) { shadow.setVisible(v); main.setVisible(v); return this; },
     destroy() { shadow.destroy(); main.destroy(); },
   };
 }

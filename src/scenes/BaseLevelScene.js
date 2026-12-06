@@ -8,6 +8,7 @@ import Player from "../entities/Player.js";
 import Bullet from "../entities/Bullet.js";
 import Coin from "../entities/Coin.js";
 import Hud from "../ui/Hud.js";
+import ChargeFx from "../ui/chargeFx.js";
 
 /** Parte comune di tutte le modalita' giocate su una mappa (level_base.py):
  *  mappa e ostacoli, player, sparo con carica di × e ÷, proiettili, monete,
@@ -74,6 +75,8 @@ export default class BaseLevelScene extends Phaser.Scene {
     this.gameState = "play";
     this.elapsed = 0;
     this.charging = { add: null, sub: null }; // secondi di pressione, null = non in carica
+    // energia risucchiata dal player mentre carica × / ÷, onda d'urto a carica piena
+    this.chargeFx = new ChargeFx(this, () => (this.player && !this.player.isDead ? this.player.center : null));
 
     // menu di pausa: da azzerare qui, Phaser riusa la stessa istanza della scena
     this.pauseOpen = false;
@@ -163,7 +166,9 @@ export default class BaseLevelScene extends Phaser.Scene {
       if (this.charging[kind] !== null && !this.canAct()) this.charging[kind] = null;
       if (this.charging[kind] !== null) this.charging[kind] += dt;
       const t0 = this.charging[kind];
-      this.hud.setCharge(i, t0 === null ? 0 : Math.min(1, t0 / CHARGE_TIME));
+      const ratio = t0 === null ? 0 : Math.min(1, t0 / CHARGE_TIME);
+      this.hud.setCharge(i, ratio);
+      this.chargeFx.set(kind, ratio);
     });
   }
 

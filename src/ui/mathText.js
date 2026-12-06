@@ -24,14 +24,9 @@ export function setFontMetrics(metrics) {
 }
 
 // font di base per livello di annidamento: riga, numeratore/denominatore, terzo livello
-// (e gli esponenti). setMathFonts li cambia per tutte le MathText senza font propri
-// (la modalita' Sistemi usa il Trebuchet)
-const GOLD_FONTS = ["gold16", "gold12", "gold10"];
-let DEFAULT_FONTS = GOLD_FONTS;
-
-export function setMathFonts(fonts = null) {
-  DEFAULT_FONTS = fonts ? [fonts.int, fonts.frac, fonts.small] : GOLD_FONTS;
-}
+// (e gli esponenti). Trebuchet senza sfumature (tools/make_formula_font.py), scelto fra i
+// font di prova in tutte le modalita': nel Gold il 3 sembrava un 8
+const DEFAULT_FONTS = ["trebuc16", "trebuc12", "trebuc10"];
 
 const GAP = 1;      // pixel tra le cifre di una frazione e la barra
 const OP_SPACE = 3; // aria ai lati di + - = (2 dentro le frazioni)
@@ -43,7 +38,7 @@ export default class MathText extends Phaser.GameObjects.Container {
     super(scene, x, y);
     scene.add.existing(this);
     this.color = color;
-    // font propri (il boss li ingrandisce), altrimenti quelli di base (setMathFonts)
+    // font propri (il boss li ingrandisce), altrimenti quelli di base
     this.fonts = intFont || fracFont ? [intFont ?? "gold16", fracFont ?? "gold12", "gold10"] : null;
     this.textW = 0; // ingombro dell'inchiostro, centrato in (0, 0)
     this.textH = 0;

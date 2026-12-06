@@ -59,7 +59,7 @@ const gradeColor = (g) => (g < 6 ? 0xff5a5a : g < 8 ? 0xffd700 : 0x6cf07a);
  *  1 Minuto: { mode: "oneminute", kills } -> record e classifica.
  *  Versus online: { mode: "versus", arena, rank, players: [{ pid, name, skin, kills, deaths, isMe }] }
  *  (players nell'ordine della classifica del server). Coop online: { mode: "coop", teamKills,
- *  wipes, players }. Con players la schermata mostra una riga per giocatore nel riquadro e
+ *  wipes, revives, players }. Con players la schermata mostra una riga per giocatore nel riquadro e
  *  sotto i personaggi col nome; il vincitore (in coop tutti) e' evidenziato coi coriandoli. */
 export default class StatsScene extends Phaser.Scene {
   constructor() {
@@ -280,6 +280,7 @@ export default class StatsScene extends Phaser.Scene {
       r.rows = [
         { render: num("stats.team_kills"), value: d.teamKills ?? 0 },
         { render: num("stats.team_wipes"), value: d.wipes ?? 0 },
+        { render: (v) => `${t("web.revives_col")}: ${v ?? 0}`, value: d.revives ?? 0 },
       ];
     } else if (d.mode === "parametric") {
       r.newRecord = addParametricResult(d.score);
@@ -333,7 +334,6 @@ export default class StatsScene extends Phaser.Scene {
    *  Versus: vince chi muore meno, a pari morti e' pareggio. Arena: la classifica del
    *  server (kill, poi meno morti), a pari merito vincono tutti i primi. Coop: tutti. */
   buildMultiplayer(d, r) {
-    const num = (key) => (v) => t(key, { v: v ?? "" });
     const coop = d.mode === "coop";
     const arena = !coop && (d.arena || d.players.length > 2);
     const players = d.players.map((p, i) => ({ ...p, rank: i + 1 }));
@@ -353,7 +353,8 @@ export default class StatsScene extends Phaser.Scene {
 
     const me = players.find((p) => p.isMe);
     const anyWinner = players.some((p) => p.winner);
-    r.title = coop ? t("web.team_win")
+    // coop: non si vince contro qualcuno, la partita si porta a termine insieme
+    r.title = coop ? t("web.coop_complete")
       : !me ? t("stats.arena_over")
       : me.winner ? t("web.you_win")
       : anyWinner ? t("web.you_lose") : t("web.draw");
@@ -370,11 +371,18 @@ export default class StatsScene extends Phaser.Scene {
     r.panelW = coop ? 420 : Math.min(W - 24, n * cw + 30);
 
     if (coop) {
-      // in coop si vince insieme: nel riquadro le statistiche della squadra
-      r.rows = [
-        { render: num("stats.team_kills"), value: d.teamKills ?? 0, x: W / 2 - 95, y: MP_NUM_Y - 8, group: 0 },
-        { render: num("stats.team_wipes"), value: d.wipes ?? 0, x: W / 2 + 95, y: MP_NUM_Y - 8, group: 1 },
+      // in coop si gioca insieme: nel riquadro le statistiche della squadra, tre colonne
+      // con l'etichetta sopra (presa dal testo "Kill di squadra: {v}" senza i due punti)
+      const label = (key) => t(key, { v: "" }).replace(/[\s:]+$/, "");
+      const cols = [
+        [label("stats.team_kills"), d.teamKills],
+        [label("stats.team_wipes"), d.wipes],
+        [t("web.revives_col"), d.revives],
       ];
+      r.coopCols = cols.map(([text], i) => ({ text, x: W / 2 + (i - 1) * 130 }));
+      r.rows = cols.map(([, value], i) => ({
+        render: (v) => String(v ?? 0), value: value ?? 0, x: r.coopCols[i].x, y: MP_NUM_Y, group: i,
+      }));
     } else {
       r.rows = players.flatMap((p, i) => [
         { render: (v) => String(v ?? 0), value: p.kills, x: p.x - MP_STAT_DX, y: MP_NUM_Y, group: i,
@@ -397,6 +405,12 @@ export default class StatsScene extends Phaser.Scene {
           this.mpLabels.push({ obj: label, start: ROW_START + i * ROW_GAP });
         }
       });
+    } else {
+      r.coopCols.forEach((c, i) => {
+        const label = this.add.bitmapText(c.x, MP_LABEL_Y, "gold10", c.text).setOrigin(0.5)
+          .setTint(0xa0a0b8).setAlpha(0);
+        this.mpLabels.push({ obj: label, start: ROW_START + i * ROW_GAP });
+      });
     }
     this.vsText = r.vs ? this.shadowed(W / 2, (MP_LABEL_Y + MP_NUM_Y) / 2, "gold24", "VS", 0xff6a3a).setAlpha(0) : null;
 
@@ -412,7 +426,8 @@ export default class StatsScene extends Phaser.Scene {
       const short = p.name.length > MP_NAME_MAX ? `${p.name.slice(0, MP_NAME_MAX - 1)}.` : p.name;
       const name = this.shadowed(p.x, MP_FEET + 13, "gold12", r.arena ? `${p.rank}. ${short}` : short,
         p.isMe ? 0xffff64 : 0xffffff).setAlpha(0);
-      const crown = p.winner ? this.shadowed(p.x, MP_FEET - MP_HEAD, "gold16", t("web.winner"), 0xffd700).setScale(0) : null;
+      // in coop nessun "VINCE!": la festa (anello, salti, coriandoli) resta, la scritta no
+      const crown = p.winner && !r.coop ? this.shadowed(p.x, MP_FEET - MP_HEAD, "gold16", t("web.winner"), 0xffd700).setScale(0) : null;
       this.fighters.push({
         p, skin, shadow, glow, skinShadow, sprite, name, crown,
         start: ROW_START + (r.coop ? 0 : i) * ROW_GAP,

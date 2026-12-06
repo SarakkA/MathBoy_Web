@@ -6,7 +6,12 @@ quanto quelle del Gold, e aggiunge le misure dell'inchiostro delle cifre in
 assets/fonts/metrics.json. Serve il TTF di Windows (C:/Windows/Fonts/trebuc.ttf).
 
     python tools/make_formula_font.py
+
+Con --name e --file converte un altro TTF, per provare font diversi:
+
+    python tools/make_formula_font.py --name pxjersey --file path/Jersey10-Regular.ttf
 """
+import argparse
 import json
 from pathlib import Path
 
@@ -52,9 +57,10 @@ def fit_font(path, target, mode):
     return ImageFont.truetype(str(path), best[0]), best[0]
 
 
-def build(file, pixel, level, target):
+def build(name, path, pixel, level, target):
     mode = "1" if pixel else "L"
-    font, size = fit_font(WIN / file, target, mode)
+    file = path.name
+    font, size = fit_font(path, target, mode)
     ascent, descent = font.getmetrics()
     line_h = ascent + descent
     cells = []
@@ -85,7 +91,7 @@ def build(file, pixel, level, target):
             f'  <char id="{ord(ch)}" x="{x}" y="{y}" width="{img.width}" height="{line_h}" '
             f'xoffset="0" yoffset="0" xadvance="{adv}" page="0"/>'
         )
-    key = f"{NAME}{level}"
+    key = f"{name}{level}"
     atlas.save(OUT / f"{key}.png")
     xml = "\n".join([
         '<?xml version="1.0"?>',
@@ -104,10 +110,14 @@ def build(file, pixel, level, target):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--name", default=NAME, help="prefisso dei font in Phaser (default trebuc)")
+    ap.add_argument("--file", default=str(WIN / FILE), help="TTF da convertire")
+    args = ap.parse_args()
     metrics_path = OUT / "metrics.json"
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
     for level, target in LEVELS:
-        key, m = build(FILE, PIXEL, level, target)
+        key, m = build(args.name, Path(args.file), PIXEL, level, target)
         metrics[key] = m
         print("ok", key, m)
     metrics_path.write_text(json.dumps(metrics, indent=1), encoding="utf-8")

@@ -1,4 +1,5 @@
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from "./config/settings.js";
+import { keepGameFitted } from "./core/viewport.js";
 import BootScene from "./scenes/BootScene.js";
 import IntroScene from "./scenes/IntroScene.js";
 import MenuScene from "./scenes/MenuScene.js";
@@ -40,6 +41,5 @@ window.game = new Phaser.Game({
     PauseScene], // ultima: disegnata sopra la partita
 });
 
-// telefono: quando compaiono o spariscono le barre del browser l'area visibile cambia.
-// Phaser se ne accorge da solo entro mezzo secondo; cosi' si riadatta subito.
-window.visualViewport?.addEventListener("resize", () => window.game.scale.refresh());
+// riadatta il canvas a rotazioni, riduzione a icona, schermo intero e barre del browser
+keepGameFitted(window.game);

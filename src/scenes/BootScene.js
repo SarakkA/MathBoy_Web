@@ -37,7 +37,7 @@ export default class BootScene extends Phaser.Scene {
     for (const size of [10, 12, 16, 24, 32, 48]) {
       this.load.bitmapFont(`gold${size}`, `assets/fonts/gold${size}.png`, `assets/fonts/gold${size}.xml`);
     }
-    // formule della modalita' Sistemi (tools/make_formula_font.py)
+    // font delle formule, in tutte le modalita' (tools/make_formula_font.py)
     for (const size of [10, 12, 16]) {
       this.load.bitmapFont(`trebuc${size}`, `assets/fonts/trebuc${size}.png`, `assets/fonts/trebuc${size}.xml`);
     }
