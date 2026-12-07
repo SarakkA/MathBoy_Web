@@ -42,6 +42,8 @@ export class Linear {
       if (op === Op.SUB) return new Linear(this.a.sub(1), this.b);
       return this;
     }
+    // le altre lettere (y, z dei sistemi, nell'Allenamento) qui non esistono: niente effetto
+    if (typeof value === "string") return this;
     if (op === Op.ADD) return this.add(value);
     if (op === Op.SUB) return this.sub(value);
     if (op === Op.MUL) return this.mul(value);

@@ -15,6 +15,7 @@ export const SURVIVOR = {
   potionWeights: { ice: 1, electric: 1, fire: 0.6 },
   potionEffect: 10,        // s di sparo speciale dopo aver raccolto una pozione
   potionSpread: 24,        // px attorno al punto di spawn
+  minRankedSeconds: 300,   // s: le partite piu' corte non vanno in classifica online
 };
 
 const BASE = 30;

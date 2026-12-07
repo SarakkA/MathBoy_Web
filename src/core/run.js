@@ -156,6 +156,30 @@ export function newMirrorRun(skin = 0) {
   };
 }
 
+/** partita Allenamento (modalita' solo web): niente vite (e niente cuori nell'HUD), tutte le
+ *  operazioni; i proiettili li cambia la scena a seconda della zona in cui si sta */
+export function newTrainingRun(skin = 0) {
+  return {
+    mode: "training",
+    world: null,
+    skin,
+    room: 0,
+    hp: HP_MAX,
+    hpMax: HP_MAX,
+    lives: 0,
+    score: 0,
+    values: [1, 2, 3, 5],
+    valueIndex: 0,
+    canAdd: true,
+    canSub: true,
+    canMul: true,
+    canDiv: true,
+    runTime: 0,
+    bulletsFired: 0,
+    coinsSpawned: 0,
+  };
+}
+
 /** partita online (game_manager.py data_DEV): proiettili 1, 2, 3, 5 e tutte le operazioni.
  *  In coop il ruolo toglie meta' delle armi: "add_mul" solo + e ×, "sub_div" solo - e ÷. */
 export function newNetRun(skin = 0, role = "all") {

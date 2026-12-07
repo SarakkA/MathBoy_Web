@@ -128,5 +128,6 @@ export const ALL_MAPS = [
   "Freestyle_map",   // 1 Minuto
   "Sistemi_map",     // Sistemi (tools/make_systems_map.py)
   "Specchio_map",    // Specchio (tools/make_mirror_map.py)
+  "Training_map",    // Allenamento (tools/make_training_map.py)
   "menu_map",
 ];

@@ -1,5 +1,6 @@
 import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H } from "../config/settings.js";
 import { WORLDS } from "../config/worlds.js";
+import { SURVIVOR } from "../config/survivor.js";
 import { SKINS } from "../config/skins.js";
 import { t } from "../core/i18n.js";
 import { formatDuration } from "../core/utils.js";
@@ -183,10 +184,12 @@ export default class StatsScene extends Phaser.Scene {
     // --- classifica online: posizione appena risponde Firestore ---
     this.positionY = badgeY + (this.badges.length ? 2 : 0);
     this.positionText = this.shadowed(W / 2, this.positionY, "gold12", "", 0xb4c8ff).setAlpha(0);
-    this.localNote = LOCAL_TEST && r.ranking
-      ? this.add.bitmapText(W / 2, this.positionY + 15, "gold10", t("web.rank_local")).setOrigin(0.5).setTint(0x8080a0).setAlpha(0)
+    // partita non inviata (troppo corta): l'avviso prende il posto della posizione
+    const note = r.rankNote ?? (LOCAL_TEST && r.ranking ? t("web.rank_local") : null);
+    this.localNote = note
+      ? this.add.bitmapText(W / 2, this.positionY + (r.rankNote ? 0 : 15), "gold10", note).setOrigin(0.5).setTint(0x8080a0).setAlpha(0)
       : null;
-    if (r.ranking) this.loadPosition(r.ranking);
+    if (r.ranking && !r.rankNote) this.loadPosition(r.ranking);
 
     // --- bottoni: menu, e classifica della modalita' se c'e' ---
     this.revealEnd = tNext + AFTER;
@@ -320,7 +323,12 @@ export default class StatsScene extends Phaser.Scene {
         { render: (v) => t("stats.time", { v: formatDuration(v ?? 0) }), value: Math.floor(d.runTime) },
       ];
       r.ranking = { mode: MODE.SURVIVOR, field: "level", value: d.level };
-      this.submit(MODE.SURVIVOR, { level: d.level, seconds: Math.floor(d.runTime), kills: d.kills ?? 0 });
+      // in classifica solo le partite di almeno SURVIVOR.minRankedSeconds
+      if (d.runTime >= SURVIVOR.minRankedSeconds) {
+        this.submit(MODE.SURVIVOR, { level: d.level, seconds: Math.floor(d.runTime), kills: d.kills ?? 0 });
+      } else {
+        r.rankNote = t("web.rank_too_short", { v: formatDuration(SURVIVOR.minRankedSeconds) });
+      }
     } else if ((d.mode === "versus" || d.mode === "coop") && d.players?.length) {
       this.buildMultiplayer(d, r);
     } else if (d.mode === "versus") {

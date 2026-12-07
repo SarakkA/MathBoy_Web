@@ -11,19 +11,26 @@ import { changeScene } from "../ui/transitions.js";
 const BTN_W = 80;
 const BTN_H = 30;
 const SPACING_X = 20;
-const EXTRA_SPACING_X = 8; // la riga EXTRA ha 7 bottoni: con 20 px non starebbe nei 640
 const SPACING_Y = 40;
 const START_Y = H / 2;
-// modalita' extra del desktop: scene = scena gia' portata sul web, null = ancora da portare
+// riga EXTRA: le modalita' principali, bottoni grandi.
+// scene = scena gia' portata sul web, null = ancora da fare
 const EXTRA_ROW = [
-  { label: "menu.btn.one_minute", scene: "OneMinute" },
   { label: "Survivor", scene: "Survivor" },
   { label: "MultiPlayer", scene: "MP" },     // apre la scelta Sfida / Coop online
-  { label: "menu.btn.literal", scene: "Parametric" },
   { label: "menu.btn.systems", scene: "Systems" },
-  { label: "web.mirror", scene: "Mirror" },
-  { label: "menu.btn.leaderboards", scene: "Rank" },
 ];
+// sotto: le modalita' in prova, bottoni piccoli
+const TEST_ROW = [
+  { label: "menu.btn.one_minute", scene: "OneMinute" },
+  { label: "menu.btn.literal", scene: "Parametric" },
+  { label: "web.mirror", scene: "Mirror" },
+  { label: "web.training", scene: "Training" },
+];
+const TEST_W = 80;
+const TEST_H = 18;
+const TEST_SPACING_X = 8;
+const TEST_Y = START_Y + BTN_H + SPACING_Y + BTN_H + 8;
 // personaggio in alto a sinistra che guarda il mouse (menu_state.py animate_skin)
 // multiplayer online: la coop si spegne qui se serve
 const COOP_READY = true;
@@ -93,25 +100,37 @@ export default class MenuScene extends Phaser.Scene {
       lines.lineStyle(3, a.active && b.active ? 0x6464c8 : 0x505050, 1).lineBetween(a.rect.centerX, y, b.rect.centerX, y);
     }
 
-    // riga EXTRA: si sbloccano finendo la storia (mondo Equazioni); le classifiche sono
-    // sempre aperte
-    const x1 = rowX(EXTRA_ROW.length, EXTRA_SPACING_X);
+    // riga EXTRA (grandi) e modalita' in prova (piccole): si sbloccano finendo la storia
+    // (mondo Equazioni)
     const extraOpen = isUnlocked("EXTRA");
-    this.extras = EXTRA_ROW.map((m, i) => {
-      const btn = new MenuButton(this, x1 + i * (BTN_W + EXTRA_SPACING_X), START_Y + BTN_H + SPACING_Y, BTN_W, BTN_H, t(m.label), {
-        active: Boolean(m.scene) && (extraOpen || m.scene === "Rank"),
+    const modeButton = (m, x, y, w, h, font) => {
+      const btn = new MenuButton(this, x, y, w, h, t(m.label), {
+        active: Boolean(m.scene) && extraOpen,
         onClick: () => this.startMode(m.scene),
+        font,
       });
       btn.locked = Boolean(m.scene) && !btn.active;
       return btn;
-    });
+    };
+    const x1 = rowX(EXTRA_ROW.length);
+    const x2 = W / 2 - (TEST_ROW.length * TEST_W + (TEST_ROW.length - 1) * TEST_SPACING_X) / 2;
+    this.extras = [
+      ...EXTRA_ROW.map((m, i) => modeButton(m, x1 + i * (BTN_W + SPACING_X), START_Y + BTN_H + SPACING_Y, BTN_W, BTN_H)),
+      ...TEST_ROW.map((m, i) => modeButton(m, x2 + i * (TEST_W + TEST_SPACING_X), TEST_Y, TEST_W, TEST_H, "gold10")),
+    ];
 
-    // Credits in basso al centro (sul desktop accanto c'e' Esci, che nel browser non serve)
-    this.creditsBtn = new MenuButton(this, W / 2 - BTN_W / 2, H - BTN_H - 10, BTN_W, BTN_H, t("menu.btn.credits"), {
+    // in basso al centro: Classifiche (sempre aperte) e Credits
+    // (sul desktop accanto c'e' Esci, che nel browser non serve)
+    const bottomY = H - BTN_H - 8;
+    this.rankBtn = new MenuButton(this, W / 2 - BTN_W - 5, bottomY, BTN_W, BTN_H, t("menu.btn.leaderboards"), {
+      onClick: () => this.goTo("Rank"),
+    });
+    this.creditsBtn = new MenuButton(this, W / 2 + 5, bottomY, BTN_W, BTN_H, t("menu.btn.credits"), {
       onClick: () => this.goTo("Credits"),
     });
 
-    this.error = this.add.bitmapText(W / 2, H - 55, "gold12", "").setOrigin(0.5).setTint(0xff4040);
+    // messaggi (mondo bloccato, in arrivo...) tra le modalita' in prova e i bottoni in basso
+    this.error = this.add.bitmapText(W / 2, (TEST_Y + TEST_H + bottomY) / 2 + 1, "gold12", "").setOrigin(0.5).setTint(0xff4040);
     this.errorTimer = 0;
 
     // tenere premuto per 2 secondi il titolo "MathBoy" (anche col dito) o il tasto T sblocca
@@ -168,9 +187,10 @@ export default class MenuScene extends Phaser.Scene {
     for (const b of this.extras) {
       if (!b.contains(p.x, p.y)) continue;
       if (b.active) b.onClick();
-      else this.showError(t(b.locked ? "web.locked_extra" : "web.coming_soon"));
+      else this.showError(t(b.locked ? "web.locked_extra" : "web.in_progress"));
       return;
     }
+    if (this.rankBtn.contains(p.x, p.y)) this.rankBtn.onClick();
     if (this.creditsBtn.contains(p.x, p.y)) this.creditsBtn.onClick();
   }
 
@@ -250,7 +270,7 @@ export default class MenuScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.05);
     this.bg.update(dt);
     const pointer = this.input.activePointer;
-    for (const b of [...this.buttons, ...this.extras, this.creditsBtn]) b.update(dt, pointer, this.isTouch && !this.mpPanel);
+    for (const b of [...this.buttons, ...this.extras, this.rankBtn, this.creditsBtn]) b.update(dt, pointer, this.isTouch && !this.mpPanel);
     if (this.mpPanel) this.mpPanel.buttons.forEach((b) => b.update(dt, pointer, this.isTouch));
 
     if (this.errorTimer > 0) {

@@ -46,7 +46,7 @@ export default class MenuBackground {
 /** Bottone in stile menu (draw_utils.py draw_menu_button): ombra morbida fissa,
  *  faccia che si ingrandisce su hover, testo bianco con ombra. */
 export class MenuButton {
-  constructor(scene, x, y, w, h, label, { active = true, onClick = null } = {}) {
+  constructor(scene, x, y, w, h, label, { active = true, onClick = null, font = "gold12" } = {}) {
     this.scene = scene;
     this.rect = new Phaser.Geom.Rectangle(x, y, w, h);
     this.active = active;
@@ -55,8 +55,11 @@ export class MenuButton {
     this.lift = 0;
     this.shadow = scene.add.rectangle(x + 2, y + 2, w, h, 0x000000, 90 / 255).setOrigin(0);
     this.face = scene.add.rectangle(x, y, w, h, 0x6464c8).setOrigin(0);
-    this.textShadow = scene.add.bitmapText(x + w / 2 + 1, y + h / 2 + 1, "gold12", label).setOrigin(0.5).setTint(0x191919);
-    this.text = scene.add.bitmapText(x + w / 2, y + h / 2, "gold12", label).setOrigin(0.5);
+    this.textShadow = scene.add.bitmapText(x + w / 2 + 1, y + h / 2 + 1, font, label).setOrigin(0.5).setTint(0x191919);
+    this.text = scene.add.bitmapText(x + w / 2, y + h / 2, font, label).setOrigin(0.5);
+    // etichetta troppo lunga per il bottone: si rimpicciolisce
+    const fit = Math.min(1, (w - 6) / this.text.width);
+    if (fit < 1) [this.text, this.textShadow].forEach((o) => o.setScale(fit));
   }
 
   contains(px, py) {
