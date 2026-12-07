@@ -4,6 +4,7 @@ import { getProfile } from "../core/profile.js";
 import { MenuButton } from "../ui/menuBackground.js";
 import { getTop, MODE } from "../net/leaderboard.js";
 import { formatDuration } from "../core/utils.js";
+import { changeScene } from "../ui/transitions.js";
 
 const ROWS = 8;
 const ROW_Y = 112;
@@ -22,14 +23,15 @@ const CAMPAIGN = {
 
 // come RANK_MODES di rank_state.py: campo di ordinamento, verso e colonne [etichetta, campo].
 // Web e .exe scrivono nelle stesse classifiche (anche campagna e 1 Minuto).
+// Prima i mondi della storia (si apre dal mondo Z), poi le modalita' extra.
 const RANK_MODES = [
-  { mode: MODE.SURVIVOR, title: "Survivor", sortBy: "level", columns: [["Lvl", "level"], ["Kills", "kills"], ["Time", "seconds"]] },
-  { mode: MODE.PARAMETRIC, title: "menu.btn.literal", sortBy: "coins", columns: [["Coins", "coins"], ["Time", "seconds"]] },
   { mode: MODE.Z, title: "menu.btn.world_z", ...CAMPAIGN },
   { mode: MODE.Q, title: "menu.btn.world_q", ...CAMPAIGN },
   { mode: MODE.ZX, title: "rank.world_zx", ...CAMPAIGN },
   { mode: MODE.QX, title: "rank.world_qx", ...CAMPAIGN },
   { mode: MODE.EQ, title: "rank.world_eq", ...CAMPAIGN },
+  { mode: MODE.SURVIVOR, title: "Survivor", sortBy: "level", columns: [["Lvl", "level"], ["Kills", "kills"], ["Time", "seconds"]] },
+  { mode: MODE.PARAMETRIC, title: "menu.btn.literal", sortBy: "coins", columns: [["Coins", "coins"], ["Time", "seconds"]] },
   { mode: MODE.ONE_MINUTE, title: "menu.btn.one_minute", sortBy: "kills", columns: [["Kills", "kills"]] },
   // solo web: Sistemi per tempo (solo partite finite), Coop per squadra ("name + mate")
   { mode: MODE.SYSTEMS, title: "menu.btn.systems", sortBy: "seconds", dir: "ASCENDING", columns: [["Time", "seconds"]] },
@@ -61,6 +63,7 @@ export default class RankScene extends Phaser.Scene {
     super("Rank");
   }
 
+  /** dal menu si parte dalla prima pagina (mondo Z); dopo una partita dalla modalita' appena giocata */
   init(data) {
     const i = RANK_MODES.findIndex((m) => m.mode === data?.mode);
     this.index = Math.max(0, i);
@@ -68,7 +71,6 @@ export default class RankScene extends Phaser.Scene {
 
   create() {
     this.cameras.main.setBackgroundColor("#1e1e32");
-    this.cameras.main.fadeIn(400);
     this.input.setDefaultCursor("default");
     this.isTouch = this.registry.get("inputMode") === "touch";
     this.blip = this.sound.add("blip_sfx", { volume: 0.25 });
@@ -158,8 +160,7 @@ export default class RankScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.blip.play();
-    this.cameras.main.fadeOut(400);
-    this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start("Menu"));
+    changeScene(this, "Menu");
   }
 
   update(time, delta) {

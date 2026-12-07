@@ -61,10 +61,10 @@ export default class Hud {
     this.pulse = 0;
     this.chargeGfx = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.hud + 1);
 
-    // FPS + renderer: serve a misurare il lag (F3 per nascondere)
+    // FPS + renderer: serve a misurare il lag (nascosto, F3 per mostrarlo)
     this.renderer = scene.game.renderer.type === Phaser.WEBGL ? "WebGL" : "Canvas";
     this.fps = fixed(scene.add.bitmapText(4, H - 4, "gold12", "").setOrigin(0, 1));
-    this.fps.setVisible(scene.registry.get("showFps") !== false);
+    this.fps.setVisible(scene.registry.get("showFps") === true);
     this.fpsTimer = 0;
 
     // titolo del capitolo in alto al centro (solo entrando nel mondo)

@@ -5,6 +5,7 @@ import { getProfile } from "../core/profile.js";
 import { shadowText } from "../core/utils.js";
 import Connection from "../net/connection.js";
 import MenuBackground, { MenuButton } from "../ui/menuBackground.js";
+import { changeScene } from "../ui/transitions.js";
 
 const SLOT_W = 70;
 const SLOT_GAP = 16;
@@ -38,7 +39,6 @@ export default class OnlineLobbyScene extends Phaser.Scene {
     this.bg = new MenuBackground(this);
     this.bg.setTitleAlpha(0);
     this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0);
-    this.cameras.main.fadeIn(300);
     this.input.setDefaultCursor("default");
     this.isTouch = this.registry.get("inputMode") === "touch";
 
@@ -91,8 +91,7 @@ export default class OnlineLobbyScene extends Phaser.Scene {
     if (this.leaving || this.started) return;
     this.leaving = true;
     this.net?.close();
-    this.cameras.main.fadeOut(300);
-    this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start("Menu"));
+    changeScene(this, "Menu");
   }
 
   update(time, delta) {
@@ -165,8 +164,7 @@ export default class OnlineLobbyScene extends Phaser.Scene {
           names: Object.fromEntries(this.players.map((p) => [p.pid, p.name])),
           skins: Object.fromEntries(this.players.map((p) => [p.pid, p.skin])),
         };
-        this.cameras.main.fadeOut(300);
-        this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start(this.mode === "coop" ? "Coop" : "Versus", data));
+        changeScene(this, this.mode === "coop" ? "Coop" : "Versus", data);
         return;
       } else if (type === "RESET") {
         this.status.setText(t("lobby.back_to_menu"));

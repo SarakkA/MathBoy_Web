@@ -20,7 +20,7 @@ Non c'è nessun build step e nessuna dipendenza da installare: sono moduli JavaS
 - **schermata di fine partita** animata: le statistiche compaiono una alla volta e i numeri contano fino al valore, timbro del voto, record, posizione in classifica e bottone per aprire la classifica della modalità;
 - pagina dei **crediti**.
 
-Per ora è tutto già sbloccato, per poter provare subito ogni modalità: `UNLOCK_EVERYTHING` in `src/core/profile.js` (rimettere a `false` per tornare alla progressione normale).
+All'inizio sono aperti solo il Mondo Z, le Classifiche e i Crediti; ogni mondo finito sblocca il successivo (Z → Q → ZX → QX → Equazioni) e finire il mondo Equazioni sblocca tutte le modalità extra. Chi sa già giocare (per esempio per andare subito al multiplayer) tiene premuto per 2 secondi il titolo "MathBoy" nel menu, anche col dito: si sblocca tutto. Lo stesso fa il tasto T tenuto premuto, `?unlock=all` nell'indirizzo, oppure `UNLOCK_EVERYTHING = true` in `src/core/profile.js`.
 
 Si gioca su https://sarakka.github.io/MathBoy_Web/.
 
@@ -34,7 +34,7 @@ Si gioca su https://sarakka.github.io/MathBoy_Web/.
 | tenere premuto sinistro / destro | carica: al rilascio spara × o ÷ (dopo averli sbloccati nel Mondo Q) |
 | rotella | cambia numero (anche il proiettile "x" del boss di Eqz: solo + e −, niente carica) |
 | E | apre il baule e chiude i dialoghi |
-| F3 | mostra/nasconde FPS e renderer (WebGL/Canvas) |
+| F3 | mostra/nasconde FPS e renderer (WebGL/Canvas), nascosti di default |
 | R | continua (game over: si torna al menu) |
 | click / tasto (fine partita) | mostra subito tutte le statistiche; poi R, Invio o ESC tornano al menu |
 | T tenuto premuto 2 s (menu) | sblocca tutti i mondi, come nel gioco desktop |

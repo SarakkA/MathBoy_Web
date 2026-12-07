@@ -4,6 +4,7 @@ import { t } from "../core/i18n.js";
 import { getProfile, setPlayer } from "../core/profile.js";
 import { shadowText } from "../core/utils.js";
 import MenuBackground, { MenuButton } from "../ui/menuBackground.js";
+import { changeScene } from "../ui/transitions.js";
 
 const MAX_LEN = 12;
 const START_Y = H / 2;
@@ -46,8 +47,17 @@ export default class IntroScene extends Phaser.Scene {
 
     // --- nome ---
     this.nameLabel = shadowText(this, W / 2, START_Y, "gold12", t("intro.enter_name")).setOrigin(0.5, 0);
+    // riquadro del nome: sul telefono la tastiera si apre solo toccandolo, cosi' prima si
+    // riesce a leggere la scritta "metti il nome"
+    this.field = new Phaser.Geom.Rectangle(W / 2 - 80, START_Y + 24, 160, 24);
+    this.fieldBox = this.add.graphics()
+      .fillStyle(0x000000, 0.35).fillRoundedRect(this.field.x, this.field.y, this.field.width, this.field.height, 5)
+      .lineStyle(1, 0xffd700, 0.8)
+      .strokeRoundedRect(this.field.x + 0.5, this.field.y + 0.5, this.field.width - 1, this.field.height - 1, 5);
     this.nameText = shadowText(this, W / 2, START_Y + 30, "gold12", "").setOrigin(0.5, 0);
     this.caret = this.add.bitmapText(0, START_Y + 30, "gold12", "|");
+    this.tapHint = this.add.bitmapText(W / 2, START_Y + 82, "gold10", t("web.tap_to_type"))
+      .setOrigin(0.5).setTint(0xaaaaaa);
     this.error = this.add.bitmapText(W / 2, START_Y + 60, "gold12", "").setOrigin(0.5).setTint(0xff0000);
     this.errorTimer = 0;
     this.domInput = document.getElementById("name-input");
@@ -97,7 +107,9 @@ export default class IntroScene extends Phaser.Scene {
     const show = (list, v) => list.forEach((o) => o.setVisible(v));
     this.press.main.setVisible(phase === "intro");
     this.press.shadow.setVisible(phase === "intro");
-    show([this.nameLabel.main, this.nameLabel.shadow, this.nameText.main, this.nameText.shadow, this.caret], phase === "input");
+    show([this.nameLabel.main, this.nameLabel.shadow, this.nameText.main, this.nameText.shadow, this.caret, this.fieldBox],
+      phase === "input");
+    this.tapHint.setVisible(phase === "input" && this.isTouch);
     show([this.pickLabel.main, this.pickLabel.shadow, ...this.shadows, this.pad, ...this.chars, this.arrows],
       phase === "character");
     this.skinShadow.forEach((s) => s && s.setVisible(phase === "character"));
@@ -111,7 +123,8 @@ export default class IntroScene extends Phaser.Scene {
       this.setName(this.name);
       if (this.domInput) {
         this.domInput.value = this.name;
-        this.domInput.focus(); // sul telefono la tastiera compare solo dopo un tocco (vedi onPointer)
+        // da tastiera si scrive subito; sul telefono la tastiera si apre toccando il riquadro
+        if (!this.isTouch) this.domInput.focus();
       }
     } else if (this.domInput) {
       this.domInput.blur();
@@ -148,8 +161,7 @@ export default class IntroScene extends Phaser.Scene {
       this.blip.play();
       setPlayer(this.name, this.skin);
       this.phase = "leaving";
-      this.cameras.main.fadeOut(400);
-      this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start("Menu"));
+      changeScene(this, "Menu");
     }
   }
 
@@ -184,7 +196,12 @@ export default class IntroScene extends Phaser.Scene {
     if (this.phase === "intro") { this.skipIntro(); return; }
     if (this.phase !== "intro" && this.okButton.contains(p.x, p.y)) { this.confirm(); return; }
     if (this.phase === "input") {
-      this.domInput?.focus(); // tocco = gesto dell'utente: ora il telefono apre la tastiera
+      if (!this.domInput) return;
+      // tocco sul riquadro = gesto dell'utente: il telefono apre la tastiera; fuori la chiude
+      const r = this.field;
+      const onField = new Phaser.Geom.Rectangle(r.x - 10, r.y - 10, r.width + 20, r.height + 20).contains(p.x, p.y);
+      if (onField || !p.wasTouch) this.domInput.focus();
+      else this.domInput.blur();
       return;
     }
     if (this.phase === "character") {

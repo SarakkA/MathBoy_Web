@@ -11,6 +11,7 @@ import EnemyShot from "../entities/EnemyShot.js";
 import Skeleton from "../entities/enemies/Skeleton.js";
 import NavGrid from "../core/navGrid.js";
 import BaseLevelScene from "./BaseLevelScene.js";
+import { changeScene } from "../ui/transitions.js";
 
 // Modalita' Specchio (solo web): "ragiona al contrario".
 // Cinque fasi, ognuna coi suoi proiettili. Si parte come una partita normale; risolte QUOTA
@@ -55,7 +56,6 @@ const SKELETON_MAX = 3;
 const BANNER_FLIP_MS = 700;      // i proiettili vecchi si girano nei nuovi
 const BANNER_CLICK_MS = 1300;    // da qui si puo' chiudere con un click
 const BANNER_AUTO_MS = 5000;     // poi si chiude da sola
-const END_FADE_MS = 900;
 
 // HUD in alto al centro: cronometro, una pallina per fase collegate da una linea, "Fase 3/5"
 const HUD_W = 172;
@@ -470,7 +470,7 @@ export default class MirrorScene extends BaseLevelScene {
       return;
     }
     this.deathTimer += dt;
-    if (this.deathTimer >= 2) {
+    if (this.deathTimer >= 1.5) {
       run.lives = 0;
       this.finish(false);
     }
@@ -491,11 +491,8 @@ export default class MirrorScene extends BaseLevelScene {
       this.tweens.add({ targets: o, scale: { from: 0.3, to: 1 }, duration: 350, ease: "Back.Out" });
     }
     this.time.delayedCall(1000, () => {
-      this.cameras.main.fadeOut(END_FADE_MS);
-      this.cameras.main.once("camerafadeoutcomplete", () => {
-        this.scene.start("Stats", {
-          mode: "mirror", won, seconds, phase: this.phase + 1, phases: PHASES.length, solved: this.totalSolved,
-        });
+      changeScene(this, "Stats", {
+        mode: "mirror", won, seconds, phase: this.phase + 1, phases: PHASES.length, solved: this.totalSolved,
       });
     });
   }

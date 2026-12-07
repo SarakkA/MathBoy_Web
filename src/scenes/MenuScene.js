@@ -6,6 +6,7 @@ import { getProfile, isUnlocked, setPlayer, unlockAll } from "../core/profile.js
 import { newRun } from "../core/run.js";
 import { shadowText } from "../core/utils.js";
 import MenuBackground, { MenuButton } from "../ui/menuBackground.js";
+import { changeScene } from "../ui/transitions.js";
 
 const BTN_W = 80;
 const BTN_H = 30;
@@ -36,10 +37,15 @@ export default class MenuScene extends Phaser.Scene {
     super("Menu");
   }
 
+  init(data) {
+    this.justUnlocked = Boolean(data?.unlocked);
+    // Phaser tiene i dati dell'ultimo avvio se la scena riparte senza: va letto una volta sola
+    if (data) delete data.unlocked;
+  }
+
   create() {
     const profile = getProfile();
     this.bg = new MenuBackground(this);
-    this.cameras.main.fadeIn(400);
     this.input.setDefaultCursor("default");
     this.blip = this.sound.add("blip_sfx", { volume: 0.25 });
     this.leaving = false;
@@ -87,14 +93,18 @@ export default class MenuScene extends Phaser.Scene {
       lines.lineStyle(3, a.active && b.active ? 0x6464c8 : 0x505050, 1).lineBetween(a.rect.centerX, y, b.rect.centerX, y);
     }
 
-    // riga EXTRA: attive solo le modalita' gia' portate (e sbloccate)
+    // riga EXTRA: si sbloccano finendo la storia (mondo Equazioni); le classifiche sono
+    // sempre aperte
     const x1 = rowX(EXTRA_ROW.length, EXTRA_SPACING_X);
     const extraOpen = isUnlocked("EXTRA");
-    this.extras = EXTRA_ROW.map((m, i) =>
-      new MenuButton(this, x1 + i * (BTN_W + EXTRA_SPACING_X), START_Y + BTN_H + SPACING_Y, BTN_W, BTN_H, t(m.label), {
-        active: Boolean(m.scene) && extraOpen,
+    this.extras = EXTRA_ROW.map((m, i) => {
+      const btn = new MenuButton(this, x1 + i * (BTN_W + EXTRA_SPACING_X), START_Y + BTN_H + SPACING_Y, BTN_W, BTN_H, t(m.label), {
+        active: Boolean(m.scene) && (extraOpen || m.scene === "Rank"),
         onClick: () => this.startMode(m.scene),
-      }));
+      });
+      btn.locked = Boolean(m.scene) && !btn.active;
+      return btn;
+    });
 
     // Credits in basso al centro (sul desktop accanto c'e' Esci, che nel browser non serve)
     this.creditsBtn = new MenuButton(this, W / 2 - BTN_W / 2, H - BTN_H - 10, BTN_W, BTN_H, t("menu.btn.credits"), {
@@ -104,10 +114,18 @@ export default class MenuScene extends Phaser.Scene {
     this.error = this.add.bitmapText(W / 2, H - 55, "gold12", "").setOrigin(0.5).setTint(0xff4040);
     this.errorTimer = 0;
 
-    // trucco del desktop: tenere premuto T per 2 secondi sblocca tutti i mondi
+    // tenere premuto per 2 secondi il titolo "MathBoy" (anche col dito) o il tasto T sblocca
+    // tutto: chi sa gia' giocare va subito alle modalita' extra e al multiplayer
     this.tHold = null;
+    this.titleHold = null;
     this.input.keyboard.on("keydown-T", () => { if (this.tHold === null) this.tHold = 0; });
     this.input.keyboard.on("keyup-T", () => { this.tHold = null; });
+    this.input.on("pointerup", () => this.stopTitleHold());
+    if (this.justUnlocked) {
+      this.showError(t("web.all_unlocked"));
+      this.error.setTint(0xffd700);
+      this.cameras.main.flash(300, 255, 215, 0);
+    }
     this.input.keyboard.on("keydown", () => { this.isTouch = false; });
     this.input.on("pointerdown", (p) => this.onPointer(p));
     this.isTouch = this.registry.get("inputMode") === "touch";
@@ -121,6 +139,10 @@ export default class MenuScene extends Phaser.Scene {
       const b = this.mpPanel.buttons.find((x) => x.contains(p.x, p.y));
       if (b && b.active) b.onClick();
       else if (b) this.showError(t("web.coming_soon"));
+      return;
+    }
+    if (this.titleRect().contains(p.x, p.y)) {
+      this.titleHold = 0;
       return;
     }
     if (this.flagRect.contains(p.x, p.y)) {
@@ -140,20 +162,42 @@ export default class MenuScene extends Phaser.Scene {
       if (!b.contains(p.x, p.y)) continue;
       if (b.active) b.onClick();
       else if (WORLDS[b.worldId] === undefined) this.showError(t("web.coming_soon"));
+      else this.showError(t("web.locked_world"));
       return;
     }
     for (const b of this.extras) {
       if (!b.contains(p.x, p.y)) continue;
       if (b.active) b.onClick();
-      else this.showError(t("web.coming_soon"));
+      else this.showError(t(b.locked ? "web.locked_extra" : "web.coming_soon"));
       return;
     }
     if (this.creditsBtn.contains(p.x, p.y)) this.creditsBtn.onClick();
   }
 
   showError(text) {
-    this.error.setText(text);
+    this.error.setText(text).setTint(0xff4040);
     this.errorTimer = 2;
+  }
+
+  /** il titolo che ondeggia, con un po' di margine per il dito */
+  titleRect() {
+    const b = this.bg.title.getBounds();
+    return new Phaser.Geom.Rectangle(b.x - 8, b.y - 8, b.width + 16, b.height + 16);
+  }
+
+  stopTitleHold() {
+    if (this.titleHold === null) return;
+    this.titleHold = null;
+    this.bg.title.clearTint().setScale(1);
+  }
+
+  /** trucco del titolo (o di T): tutto sbloccato, il menu si ricarica con i bottoni accesi */
+  unlockEverything() {
+    this.tHold = null;
+    this.titleHold = null;
+    unlockAll();
+    this.sound.play("coin_sfx", { volume: 0.4 });
+    this.scene.restart({ unlocked: true });
   }
 
   startWorld(id) {
@@ -194,13 +238,12 @@ export default class MenuScene extends Phaser.Scene {
     this.mpPanel = { buttons, close };
   }
 
-  /** dissolvenza e cambio scena */
+  /** transizione e cambio scena */
   goTo(scene, data) {
     if (this.leaving) return;
     this.leaving = true;
     this.blip.play();
-    this.cameras.main.fadeOut(400);
-    this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start(scene, data));
+    changeScene(this, scene, data);
   }
 
   update(time, delta) {
@@ -217,11 +260,19 @@ export default class MenuScene extends Phaser.Scene {
 
     if (this.tHold !== null) {
       this.tHold += dt;
-      if (this.tHold >= 2) {
-        this.tHold = null;
-        unlockAll();
-        this.scene.restart();
-        return;
+      if (this.tHold >= 2) { this.unlockEverything(); return; }
+    }
+    if (this.titleHold !== null) {
+      // il dito deve restare sul titolo; intanto il titolo si colora d'oro e si gonfia
+      if (!pointer.isDown || !this.titleRect().contains(pointer.x, pointer.y)) {
+        this.stopTitleHold();
+      } else {
+        this.titleHold += dt;
+        const k = Math.min(1, this.titleHold / 2);
+        const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+          { r: 255, g: 255, b: 255 }, { r: 255, g: 215, b: 0 }, 100, Math.round(k * 100));
+        this.bg.title.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b)).setScale(1 + 0.1 * k);
+        if (this.titleHold >= 2) { this.unlockEverything(); return; }
       }
     }
 

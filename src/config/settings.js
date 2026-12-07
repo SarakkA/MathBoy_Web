@@ -12,11 +12,10 @@ export const BULLET_RADIUS = 7;      // bullet.py
 export const HP_MAX = 500;           // game_manager.py default_data
 export const LIVES = 3;
 export const CONTACT_DPS = 40;       // HP/s persi a contatto con un nemico, level_base.py
-export const DEATH_DURATION = 5;     // s di animazione morte prima di rinascere, player.py
+export const DEATH_DURATION = 2;     // s di animazione morte prima di rinascere (player.py: 5)
 export const ENEMY_SOLVE_DELAY = 1;  // s tra lo 0 e la sparizione del nemico, enemy_number.py
 export const CHEST_FRAME_TIME = 0.15; // s per frame dell'apertura del baule, tesoro.py
 export const TEXT_SPEED = 0.02;      // s per carattere del dialogo, interactable.py
-export const ROOM_FADE_MS = 400;     // dissolvenza tra le stanze
 export const CHARGE_TIME = 0.5;      // s di pressione per sparare × o ÷ (level_base.py min_charge_time)
 
 // profondita' (depth) dei livelli di disegno

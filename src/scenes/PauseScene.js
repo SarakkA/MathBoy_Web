@@ -1,6 +1,7 @@
 import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H } from "../config/settings.js";
 import { t } from "../core/i18n.js";
 import { MenuButton } from "../ui/menuBackground.js";
+import { transition } from "../ui/transitions.js";
 
 const BOX_W = 300;
 const BOX_H = 130;
@@ -59,8 +60,7 @@ export default class PauseScene extends Phaser.Scene {
     if (this.done) return;
     this.done = true;
     this.blip.play();
-    this.cameras.main.fadeOut(250);
-    this.cameras.main.once("camerafadeoutcomplete", () => this.target().leaveToMenu());
+    transition(this, () => this.target().leaveToMenu());
   }
 
   cancel() {

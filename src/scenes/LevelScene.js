@@ -1,4 +1,5 @@
-import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H, DEATH_DURATION, ROOM_FADE_MS, DEPTH } from "../config/settings.js";
+import { DEATH_DURATION, DEPTH } from "../config/settings.js";
+import { changeScene } from "../ui/transitions.js";
 import { WORLDS } from "../config/worlds.js";
 import { overlaps } from "../core/utils.js";
 import { t } from "../core/i18n.js";
@@ -165,7 +166,7 @@ export default class LevelScene extends BaseLevelScene {
       return;
     }
     this.deathTimer += dt;
-    if (run.lives <= 1 && this.deathTimer >= 2) {
+    if (run.lives <= 1 && this.deathTimer >= 1.5) {
       run.lives = 0;
       this.showGameOver();
     } else if (run.lives > 1 && this.deathTimer >= DEATH_DURATION) {
@@ -183,22 +184,18 @@ export default class LevelScene extends BaseLevelScene {
     const run = this.run;
     run.runTime += this.elapsed;
     run.room += 1;
-    this.cameras.main.fadeOut(ROOM_FADE_MS);
-    this.cameras.main.once("camerafadeoutcomplete", () => {
-      if (run.room >= this.world.rooms.length) this.scene.start("Stats", { run });
-      else this.scene.start(this.world.rooms[run.room].scene || "Level", { run });
-    });
+    if (run.room >= this.world.rooms.length) changeScene(this, "Stats", { run });
+    else changeScene(this, this.world.rooms[run.room].scene || "Level", { run });
   }
 
+  /** vite finite: dissolvenza e schermata delle statistiche in versione sconfitta
+   *  (stanza raggiunta, monete, tempo; "Riprova" riparte dall'inizio del mondo) */
   showGameOver() {
-    this.gameState = "lost";
+    this.gameState = "over";
     this.hpBar.clear();
     this.aimDots.clear();
-    const fixed = (o) => o.setScrollFactor(0).setDepth(DEPTH.overlay);
-    fixed(this.add.rectangle(0, 0, W, H, 0x000000, 0.6).setOrigin(0));
-    fixed(this.add.bitmapText(W / 2, H / 2 - 40, "gold24", t("stats.game_over")).setOrigin(0.5));
-    const restart = t(this.controls.isTouch ? "web.continue_touch" : "web.continue");
-    const lines = [t("web.enemies_left", { v: this.enemies.length }), "", restart];
-    fixed(this.add.bitmapText(W / 2, H / 2 + 10, "gold12", lines.join("\n"), 12, 1).setOrigin(0.5));
+    const run = this.run;
+    run.runTime += this.elapsed;
+    changeScene(this, "Stats", { mode: "campaign_lost", run, rooms: this.world.rooms.length });
   }
 }

@@ -6,6 +6,8 @@ import { formatDuration } from "../core/utils.js";
 import { computeAccuracy, computeGrade } from "../core/grade.js";
 import { completeWorld, addSurvivorResult, addParametricResult, addOneMinuteResult, getProfile } from "../core/profile.js";
 import { sendScore, getPosition, MODE, LOCAL_TEST } from "../net/leaderboard.js";
+import { newRun } from "../core/run.js";
+import { changeScene } from "../ui/transitions.js";
 import { MenuButton } from "../ui/menuBackground.js";
 import Floaters from "../ui/floaters.js";
 
@@ -83,7 +85,6 @@ export default class StatsScene extends Phaser.Scene {
 
   create() {
     this.cameras.main.setBackgroundColor("#1e1e32");
-    this.cameras.main.fadeIn(400);
     this.input.setDefaultCursor("default");
     this.isTouch = this.registry.get("inputMode") === "touch";
     this.blip = this.sound.add("blip_sfx", { volume: 0.25 });
@@ -198,7 +199,7 @@ export default class StatsScene extends Phaser.Scene {
       this.buttons.push(new MenuButton(this, W / 2 + 5, by, 110, 30, "menu", { onClick: () => this.leave("Menu") }));
     } else if (r.retry) {
       this.buttons.push(new MenuButton(this, W / 2 - 115, by, 110, 30, t("web.mirror_retry"), {
-        onClick: () => this.leave(r.retry),
+        onClick: () => this.leave(r.retry, r.retryData?.()),
       }));
       this.buttons.push(new MenuButton(this, W / 2 + 5, by, 110, 30, "menu", { onClick: () => this.leave("Menu") }));
     } else {
@@ -219,6 +220,7 @@ export default class StatsScene extends Phaser.Scene {
       tint: CONFETTI, emitting: false,
     }).setDepth(5);
     this.titleLanded = false;
+    if (r.grand) this.createGrand();
 
     // --- il personaggio del giocatore, accanto ai bottoni: fa un salto a ogni statistica ---
     // (nel multiplayer no: ci sono gia' i personaggi di tutti sopra)
@@ -249,9 +251,49 @@ export default class StatsScene extends Phaser.Scene {
       this.isTouch = false;
       if (this.leaving) return;
       if (!this.buttonsOn) { this.skip(); return; }
-      if (this.result.retry && (e.key === "r" || e.key === "R")) this.leave(this.result.retry);
+      if (this.result.retry && (e.key === "r" || e.key === "R")) this.leave(this.result.retry, this.result.retryData?.());
       else if (e.key === "r" || e.key === "R" || e.key === "Enter" || e.key === "Escape") this.leave("Menu");
     });
+  }
+
+  /** fine della storia: pioggia di coriandoli su tutto lo schermo, fuochi d'artificio a
+   *  pixel, lampo dorato all'atterraggio del titolo e il suggerimento sopra i bottoni */
+  createGrand() {
+    this.rain = this.add.particles(0, 0, "px", {
+      x: { min: 0, max: W }, y: -6, speedY: { min: 40, max: 90 }, speedX: { min: -20, max: 20 },
+      gravityY: 15, lifespan: 6000, scale: { min: 1, max: 2 }, rotate: { min: 0, max: 360 },
+      tint: CONFETTI, frequency: 35, emitting: false,
+    }).setDepth(-0.2);
+    this.fireworks = this.add.particles(0, 0, "px", {
+      speed: { min: 50, max: 150 }, gravityY: 90, lifespan: { min: 700, max: 1200 },
+      scale: { start: 2, end: 0 }, alpha: { start: 1, end: 0.3 }, emitting: false,
+    }).setDepth(-0.3);
+    // sopra i bottoni e sopra la testa del personaggio in basso a sinistra
+    this.hintText = this.add.bitmapText(W / 2, H - 76, "gold10", this.result.hint)
+      .setOrigin(0.5).setTint(0xffe680).setAlpha(0);
+  }
+
+  /** un fuoco d'artificio: scoppio di un colore solo in un punto a caso della meta' alta */
+  firework() {
+    const x = Phaser.Math.Between(60, W - 60);
+    const y = Phaser.Math.Between(30, 150);
+    this.fireworks.setParticleTint(Phaser.Utils.Array.GetRandom(CONFETTI));
+    this.fireworks.explode(36, x, y);
+  }
+
+  /** atterraggio del titolo: lampo, tre ondate di coriandoli, pioggia e fuochi continui */
+  startGrand(loud) {
+    this.cameras.main.flash(400, 255, 215, 0);
+    if (loud) this.cameras.main.shake(250, 0.01);
+    for (const delay of [350, 700]) {
+      this.time.delayedCall(delay, () => {
+        this.poppers[0].explode(45, 30, H + 4);
+        this.poppers[1].explode(45, W - 30, H + 4);
+      });
+    }
+    this.rain.start();
+    this.firework();
+    this.time.addEvent({ delay: 650, loop: true, callback: () => this.firework() });
   }
 
   /** testo bitmap con ombra, in un container (si sposta e scala tutto insieme) */
@@ -346,6 +388,20 @@ export default class StatsScene extends Phaser.Scene {
         ];
         r.retry = "Mirror";
       }
+    } else if (d.mode === "campaign_lost") {
+      // storia, vite finite: sconfitta (niente festa, niente classifica), si riprova il mondo
+      const run = d.run;
+      r.title = t("web.mirror_lose");
+      r.titleTint = 0xff5a5a;
+      r.noConfetti = true;
+      r.subtitle = t(WORLDS[run.world].titleKey);
+      r.rows = [
+        { render: (v) => t("web.room_reached", { v: `${v ?? 0} / ${d.rooms}` }), value: run.room + 1 },
+        { render: (v) => t("stats.coins", { v: `${v ?? 0} / ${run.coinsSpawned}` }), value: run.score },
+        { render: (v) => t("stats.time", { v: formatDuration(v ?? 0) }), value: Math.floor(run.runTime) },
+      ];
+      r.retry = "Level";
+      r.retryData = () => ({ run: newRun(run.world, getProfile().skin) });
     } else if (d.mode === "oneminute") {
       r.newRecord = addOneMinuteResult(d.kills);
       r.title = t("stats.level_complete");
@@ -369,6 +425,13 @@ export default class StatsScene extends Phaser.Scene {
         { render: (v) => t("stats.coins", { v: `${v ?? 0} / ${run.coinsSpawned}` }), value: run.score },
         { render: num("stats.accuracy"), value: accuracy },
       ];
+      // fine della storia: festa piu' grande e il trucco per sbloccare tutto in un'altra partita
+      if (!world.unlocks || world.unlocks === "EXTRA") {
+        r.grand = true;
+        r.title = t("web.story_complete");
+        r.titleTint = 0xffd700;
+        r.hint = t("web.unlock_hint");
+      }
       r.grade = computeGrade(run);
       // per voto, a pari voto chi ha fatto prima (come RankScene)
       r.ranking = { mode: MODE[run.world], field: "grade", value: r.grade, then: ["seconds", "ASCENDING", seconds] };
@@ -550,8 +613,7 @@ export default class StatsScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.blip.play();
-    this.cameras.main.fadeOut(400);
-    this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start(scene, data));
+    changeScene(this, scene, data);
   }
 
   update(time, delta) {
@@ -575,7 +637,10 @@ export default class StatsScene extends Phaser.Scene {
         this.poppers[1].explode(45, W - 30, H + 4);
         this.coinSfx.play();
       }
+      if (this.result.grand) this.startGrand(loud);
     }
+    // fine della storia: il titolo pulsa piano
+    if (this.result.grand && kt >= 1) this.title.setScale(1 + 0.07 * Math.sin((T - TITLE_IN) * 4));
     this.subtitle?.setAlpha(clamp01((T - TITLE_IN * 0.6) / 0.3));
 
     // pannello: si apre in verticale prima della prima statistica
@@ -642,6 +707,7 @@ export default class StatsScene extends Phaser.Scene {
     if (T >= this.revealEnd) {
       if (this.position) this.positionText.setAlpha(Math.min(1, this.positionText.alpha + dt * 4));
       this.localNote?.setAlpha(Math.min(1, this.localNote.alpha + dt * 4));
+      this.hintText?.setAlpha(Math.min(1, this.hintText.alpha + dt * 3));
       const a = clamp01((T - this.revealEnd) / 0.3);
       this.setButtonsAlpha(a);
       this.buttonsOn = true;

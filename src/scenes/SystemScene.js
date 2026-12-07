@@ -5,8 +5,8 @@ import { newSystemRun } from "../core/run.js";
 import { getProfile } from "../core/profile.js";
 import { generateSystem, LEVELS } from "../math/systemXY.js";
 import SystemEnemy from "../entities/enemies/SystemEnemy.js";
-import Door from "../entities/Door.js";
 import BaseLevelScene from "./BaseLevelScene.js";
+import { changeScene } from "../ui/transitions.js";
 
 // stanza grande quanto lo schermo: prato con una radura di terra sotto le equazioni
 // (tools/make_systems_map.py)
@@ -16,7 +16,6 @@ const MAP = "Sistemi_map";
 // 3x3 (l'ultimo con tutti e tre i confronti e una frazione)
 const SERIES = [1, 2, 3, 4, 5];
 const NEXT_DELAY = 600;  // ms tra un sistema risolto e il successivo
-const END_FADE_MS = 900;
 const BANNER_MS = 2600;  // annuncio del proiettile z
 // riquadro del contatore sotto i cuori: "SISTEMA 1/5" e un pallino per sistema
 const COUNT_BOX = { x: 8, y: 46, w: 92, h: 34 };
@@ -26,8 +25,8 @@ const GOLD = 0xffd700;
 /** Modalita' Sistemi (solo web): una serie di sistemi lineari, uno alla volta, prima 2x2 in
  *  x e y con i proiettili -1, 2, 3, x, y, poi 3x3: col primo arriva il proiettile z.
  *  Ogni riga si colpisce da sola; i confronti e le sostituzioni numeriche partono da soli
- *  (entities/enemies/SystemEnemy.js). Cronometro che corre; la porta aperta chiude la partita
- *  prima della fine della serie. */
+ *  (entities/enemies/SystemEnemy.js). Cronometro che corre; niente porta: la partita finisce
+ *  solo risolvendo tutta la serie (o perdendo le vite). */
 export default class SystemScene extends BaseLevelScene {
   constructor() {
     super("Systems");
@@ -50,8 +49,6 @@ export default class SystemScene extends BaseLevelScene {
 
   create() {
     const L = this.createMap(MAP);
-    this.door = new Door(this, L.door.x, L.door.y);
-    this.door.open();
     this.createCommon(L, { hud: { coins: false } });
     this.systemPos = L.enemies[0]; // centro del sistema, in alto sopra il player
 
@@ -166,7 +163,6 @@ export default class SystemScene extends BaseLevelScene {
     this.checkDeath(dt);
     if (this.gameState !== "play") return;
 
-    if (this.door.touches(this.player.hitbox)) this.finish();
     this.drawHpBar();
     this.drawAimDots();
   }
@@ -184,7 +180,7 @@ export default class SystemScene extends BaseLevelScene {
       return;
     }
     this.deathTimer += dt;
-    if (run.lives <= 1 && this.deathTimer >= 2) {
+    if (run.lives <= 1 && this.deathTimer >= 1.5) {
       run.lives = 0;
       this.finish();
     } else if (run.lives > 1 && this.deathTimer >= DEATH_DURATION) {
@@ -199,9 +195,6 @@ export default class SystemScene extends BaseLevelScene {
     this.gameState = "over";
     this.hpBar.clear();
     this.aimDots.clear();
-    this.cameras.main.fadeOut(END_FADE_MS);
-    this.cameras.main.once("camerafadeoutcomplete", () => {
-      this.scene.start("Stats", { mode: "systems", solved: this.solved, total: SERIES.length, runTime: this.elapsed });
-    });
+    changeScene(this, "Stats", { mode: "systems", solved: this.solved, total: SERIES.length, runTime: this.elapsed });
   }
 }

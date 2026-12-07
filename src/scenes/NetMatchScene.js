@@ -8,6 +8,7 @@ import Player from "../entities/Player.js";
 import Bullet from "../entities/Bullet.js";
 import NetScoreboard from "../ui/NetScoreboard.js";
 import BaseLevelScene from "./BaseLevelScene.js";
+import { changeScene } from "../ui/transitions.js";
 
 export const NET_MAP = "multiplayer_map";
 const OPS = { "Operation.ADD": Op.ADD, "Operation.SUB": Op.SUB, "Operation.MUL": Op.MUL, "Operation.DIV": Op.DIV };
@@ -321,8 +322,7 @@ export default class NetMatchScene extends BaseLevelScene {
     this.bigCount.setText("");
     this.time.delayedCall(MATCH_OVER_HOLD * 1000, () => {
       this.net.close();
-      this.cameras.main.fadeOut(400);
-      this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start("Stats", this.statsData(rank, f)));
+      changeScene(this, "Stats", this.statsData(rank, f));
     });
   }
 
@@ -356,10 +356,7 @@ export default class NetMatchScene extends BaseLevelScene {
     this.gameState = "ended";
     this.net.close();
     this.banner.setText(text);
-    this.time.delayedCall(2500, () => {
-      this.cameras.main.fadeOut(400);
-      this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start("Menu"));
-    });
+    this.time.delayedCall(2500, () => changeScene(this, "Menu"));
   }
 
   // --- ciclo ---

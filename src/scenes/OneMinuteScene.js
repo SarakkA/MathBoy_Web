@@ -5,21 +5,20 @@ import { newOneMinuteRun } from "../core/run.js";
 import { getProfile } from "../core/profile.js";
 import { generateEnemy } from "../math/generators.js";
 import MathEnemy from "../entities/enemies/MathEnemy.js";
-import Door from "../entities/Door.js";
 import BaseLevelScene from "./BaseLevelScene.js";
+import { changeScene } from "../ui/transitions.js";
 
 // one_minute_state.py, difficolta' "Equazione" (quella del menu)
 const MAP = "Freestyle_map";
 const DURATION = 60;     // s
 const MAX_LEVEL = 3;     // equazioni di livello 1..3 a caso
 const HURRY = 10;        // ultimi secondi: timer rosso che pulsa
-const END_FADE_MS = 900;
 
 /** Modalita' 1 Minuto (one_minute_state.py): 60 secondi per risolvere piu' equazioni
  *  possibile. I nemici stanno fermi; appena uno sparisce ne compare un altro nello
  *  stesso punto. Niente monete: il punteggio sono le equazioni risolte, che vanno
- *  nella classifica online "1 Minute" (la stessa del .exe). La porta e' aperta:
- *  attraversarla chiude la partita prima del tempo, come sul desktop. */
+ *  nella classifica online "1 Minute" (la stessa del .exe). Niente porta: sul web
+ *  non si esce prima del tempo, la partita dura sempre il minuto intero. */
 export default class OneMinuteScene extends BaseLevelScene {
   constructor() {
     super("OneMinute");
@@ -31,8 +30,6 @@ export default class OneMinuteScene extends BaseLevelScene {
 
   create() {
     const L = this.createMap(MAP);
-    this.door = new Door(this, L.door.x, L.door.y);
-    this.door.open();
     this.createCommon(L, { hud: { coins: false } });
 
     // mappa piu' stretta dello schermo (544 px su 640): centrata invece che appoggiata a sinistra
@@ -93,7 +90,6 @@ export default class OneMinuteScene extends BaseLevelScene {
     if (this.gameState !== "play") return;
 
     this.updateTimer(dt);
-    if (this.door.touches(this.player.hitbox)) this.finish(false);
 
     this.drawHpBar();
     this.drawAimDots();
@@ -130,7 +126,7 @@ export default class OneMinuteScene extends BaseLevelScene {
       return;
     }
     this.deathTimer += dt;
-    if (run.lives <= 1 && this.deathTimer >= 2) {
+    if (run.lives <= 1 && this.deathTimer >= 1.5) {
       run.lives = 0;
       this.finish(false);
     } else if (run.lives > 1 && this.deathTimer >= DEATH_DURATION) {
@@ -154,10 +150,7 @@ export default class OneMinuteScene extends BaseLevelScene {
       }
     }
     this.time.delayedCall(timeUp ? 700 : 0, () => {
-      this.cameras.main.fadeOut(END_FADE_MS);
-      this.cameras.main.once("camerafadeoutcomplete", () => {
-        this.scene.start("Stats", { mode: "oneminute", kills: this.kills });
-      });
+      changeScene(this, "Stats", { mode: "oneminute", kills: this.kills });
     });
   }
 }

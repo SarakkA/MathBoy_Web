@@ -7,9 +7,9 @@
 const KEY = "mathboy.profile";
 const STORY = ["Z", "Q", "ZX", "QX", "EQ"];
 
-// Durante i test della versione web tutto e' gia' sbloccato (mondi e modalita' extra).
-// Rimettere a false per tornare alla progressione normale (Z -> Q -> ... -> EXTRA).
-export const UNLOCK_EVERYTHING = true;
+// true = tutto gia' sbloccato (mondi e modalita' extra), per i test.
+// false = progressione normale: Z -> Q -> ZX -> QX -> EQ -> modalita' extra.
+export const UNLOCK_EVERYTHING = false;
 
 const DEFAULT = { name: "", skin: 0, unlocked: { Z: true }, totalScore: 0, records: { survivor: 0, parametric: 0, oneMinute: 0 } };
 
@@ -25,7 +25,7 @@ function load() {
     records: { ...DEFAULT.records, ...(data.records || {}) },
   };
   if (new URLSearchParams(window.location.search).get("unlock") === "all") {
-    for (const w of STORY) p.unlocked[w] = true;
+    for (const w of [...STORY, "EXTRA"]) p.unlocked[w] = true;
   }
   return p;
 }

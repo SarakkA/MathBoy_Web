@@ -17,6 +17,7 @@ import OnlineLobbyScene from "./scenes/OnlineLobbyScene.js";
 import VersusScene from "./scenes/VersusScene.js";
 import CoopScene from "./scenes/CoopScene.js";
 import PauseScene from "./scenes/PauseScene.js";
+import TransitionScene from "./scenes/TransitionScene.js";
 
 // Superficie logica 640x360 come il desktop, scalata per riempire la finestra.
 // AUTO = WebGL, con ripiego automatico su Canvas 2D se WebGL e' disattivato.
@@ -39,7 +40,8 @@ window.game = new Phaser.Game({
     activePointers: 3, // multitocco: joystick + bottone insieme
   },
   scene: [BootScene, IntroScene, MenuScene, LevelScene, BossScene, SurvivorScene, ParametricScene, OneMinuteScene, SystemScene, MirrorScene, OnlineLobbyScene, VersusScene, CoopScene, StatsScene, CreditsScene, RankScene,
-    PauseScene], // ultima: disegnata sopra la partita
+    PauseScene, // disegnata sopra la partita
+    TransitionScene], // ultima: le transizioni coprono tutto
 });
 
 // riadatta il canvas a rotazioni, riduzione a icona, schermo intero e barre del browser

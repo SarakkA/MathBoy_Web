@@ -3,6 +3,7 @@ import { SURVIVOR, WAVES, applyUpgrade, drawUpgrades } from "../config/survivor.
 import { overlaps, shadowText } from "../core/utils.js";
 import { newSurvivorRun } from "../core/run.js";
 import { getProfile } from "../core/profile.js";
+import { DEATH_FRAME_TIME } from "../config/skins.js";
 import { survivorNumber, survivorEquation } from "../math/generators.js";
 import Frac from "../math/fraction.js";
 import MathEnemy from "../entities/enemies/MathEnemy.js";
@@ -10,6 +11,7 @@ import Potion from "../entities/Potion.js";
 import { AURA } from "../entities/Bullet.js";
 import UpgradeOverlay from "../ui/UpgradeOverlay.js";
 import BaseLevelScene from "./BaseLevelScene.js";
+import { changeScene } from "../ui/transitions.js";
 
 const POTIONS = ["ice", "electric", "fire"];
 // icone dei potenziamenti presi, in alto a sinistra (survivor_state.py upgrade_icons)
@@ -349,17 +351,18 @@ export default class SurvivorScene extends BaseLevelScene {
     this.drawSurvivorHud();
   }
 
-  /** una vita sola: animazione di morte, dissolvenza e statistiche (check_death_campagna) */
+  /** una vita sola: animazione di morte, dissolvenza e statistiche (check_death_campagna).
+   *  La dissolvenza parte solo a morte finita: ultimo frame raggiunto + un attimo fermo */
   checkDeath() {
     const run = this.run;
     if (run.hp > 0) return;
     run.hp = 0;
     this.player.startDeath();
     this.gameState = "dying";
-    this.cameras.main.fadeOut(850);
-    this.cameras.main.once("camerafadeoutcomplete", () => {
-      this.gameState = "over";
-      this.scene.start("Stats", {
+    const frames = this.player.skin.anims.death[3];
+    const wait = ((frames - 1) * DEATH_FRAME_TIME + 0.5) * 1000;
+    this.time.delayedCall(wait, () => {
+      changeScene(this, "Stats", {
         mode: "survivor", score: run.score, runTime: this.elapsed, level: this.bar.level, kills: run.kills,
       });
     });

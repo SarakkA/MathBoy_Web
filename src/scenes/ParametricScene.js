@@ -4,6 +4,7 @@ import { getProfile } from "../core/profile.js";
 import { generateParametric } from "../math/symbolic.js";
 import MathEnemy from "../entities/enemies/MathEnemy.js";
 import BaseLevelScene from "./BaseLevelScene.js";
+import { changeScene } from "../ui/transitions.js";
 
 // letterale_state.py
 const MAP = "Letterale_map";
@@ -127,11 +128,7 @@ export default class ParametricScene extends BaseLevelScene {
     run.lives -= 1;
     if (run.lives > 0) return;
     this.gameState = "over";
-    this.cameras.main.fadeOut(850);
-    this.cameras.main.once("camerafadeoutcomplete", () => {
-      this.gameState = "done";
-      this.scene.start("Stats", { mode: "parametric", score: run.score, runTime: this.elapsed });
-    });
+    changeScene(this, "Stats", { mode: "parametric", score: run.score, runTime: this.elapsed });
   }
 
   /** striscia rossa che pulsa piano: il limite da non far oltrepassare (draw_world) */

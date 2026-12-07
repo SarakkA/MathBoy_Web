@@ -31,5 +31,5 @@ function skin8(prefix) {
 }
 
 export const SKINS = [skin0(), skin8("woman"), skin8("male")];
-export const DEATH_FRAME_TIME = 30 / 60;
+export const DEATH_FRAME_TIME = 8 / 60; // quasi 4 volte il desktop (30/60): la morte sembrava lenta
 export const SPRITE_TOP = 33; // px tra il bordo alto dello sprite e il centro della hitbox

@@ -3,6 +3,7 @@ import { t } from "../core/i18n.js";
 import { shadowText } from "../core/utils.js";
 import { MenuButton } from "../ui/menuBackground.js";
 import Floaters from "../ui/floaters.js";
+import { changeScene } from "../ui/transitions.js";
 
 const TITLE_FADE = 0.4;
 const LINE_DELAY = 0.12;
@@ -17,7 +18,6 @@ export default class CreditsScene extends Phaser.Scene {
 
   create() {
     this.cameras.main.setBackgroundColor("#1e1e32");
-    this.cameras.main.fadeIn(400);
     this.input.setDefaultCursor("default");
     this.isTouch = this.registry.get("inputMode") === "touch";
     this.animT = 0;
@@ -65,8 +65,7 @@ export default class CreditsScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.blip.play();
-    this.cameras.main.fadeOut(400);
-    this.cameras.main.once("camerafadeoutcomplete", () => this.scene.start("Menu"));
+    changeScene(this, "Menu");
   }
 
   update(time, delta) {

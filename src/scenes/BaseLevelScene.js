@@ -1,4 +1,5 @@
-import { CONTACT_DPS, CHARGE_TIME, DEPTH, Op, ROOM_FADE_MS } from "../config/settings.js";
+import { CONTACT_DPS, CHARGE_TIME, DEPTH, Op } from "../config/settings.js";
+import { changeScene } from "../ui/transitions.js";
 import { overlaps } from "../core/utils.js";
 import { selectedValue, changeValue, cycleValue } from "../core/run.js";
 import InputController from "../core/input.js";
@@ -59,7 +60,6 @@ export default class BaseLevelScene extends Phaser.Scene {
     cam.setBounds(0, 0, this.mapW, this.mapH);
     cam.startFollow(this.player.sprite, true, 0.1, 0.1);
     cam.setRoundPixels(true);
-    cam.fadeIn(ROOM_FADE_MS);
 
     this.popSound = this.sound.add("pop_sfx", { volume: 0.35 });
     this.coinSound = this.sound.add("coin_sfx", { volume: 0.25 });
@@ -73,7 +73,7 @@ export default class BaseLevelScene extends Phaser.Scene {
       onFireRelease: (kind) => this.fireRelease(kind),
       onInteract: () => {},
       onChangeValue: (dir) => (dir === null ? cycleValue(run) : changeValue(run, dir)),
-      onRestart: () => this.scene.start("Menu"),
+      onRestart: () => changeScene(this, "Menu"),
       onToggleFps: () => this.hud.toggleFps(),
       canRestart: () => this.gameState === "lost",
       onMenu: () => this.togglePauseMenu(),
@@ -131,7 +131,7 @@ export default class BaseLevelScene extends Phaser.Scene {
     if (this.scene.isPaused()) this.scene.resume();
   }
 
-  /** "Si" nel menu di pausa (la dissolvenza la fa PauseScene) */
+  /** "Si" nel menu di pausa (la transizione la fa PauseScene: qui lo schermo e' gia' coperto) */
   leaveToMenu() {
     if (this.leavingToMenu) return;
     this.leavingToMenu = true;

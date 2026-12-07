@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MathBoy - anteprima transizioni</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    #game { position: fixed; inset: 0; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <!-- Anteprima delle transizioni (src/ui/transitions.js): si apre dal server locale,
+       http://localhost:8000/tools/transitions.html -->
+  <div id="game"></div>
+  <script src="../lib/phaser.min.js"></script>
+  <script type="module">
+    import { TRANSITIONS, playCover } from "../src/ui/transitions.js";
+
+    const MAPS = ["Z_1", "Sistemi_map", "Specchio_map", "survivor_map", "Q_2", "menu_map"];
+    const COVER_MS = 650;   // si copre
+    const HOLD_MS = 120;    // tutto nero, si cambia schermata
+    const REVEAL_MS = 650;  // si scopre
+    const PAUSE_MS = 900;   // pausa prima della transizione dopo
+
+    class Preview extends Phaser.Scene {
+      preload() {
+        for (const m of MAPS) this.load.image(m, `../assets/maps/${m}.png`);
+        this.load.bitmapFont("gold16", "../assets/fonts/gold16.png", "../assets/fonts/gold16.xml");
+        this.load.bitmapFont("gold10", "../assets/fonts/gold10.png", "../assets/fonts/gold10.xml");
+      }
+
+      create() {
+        this.index = 0;
+        this.mapIndex = 0;
+        this.auto = true;
+        this.busy = false;
+        this.bg = this.add.image(0, 0, MAPS[0]).setOrigin(0);
+        const box = this.add.graphics().setDepth(200000).fillStyle(0x000000, 0.6).fillRect(0, 0, 640, 40);
+        this.label = this.add.bitmapText(320, 12, "gold16", "").setOrigin(0.5).setDepth(200001).setTint(0xffd700);
+        this.help = this.add.bitmapText(320, 30, "gold10",
+          "frecce: scegli   spazio: rigioca   A: automatico on/off").setOrigin(0.5).setDepth(200001).setTint(0xbbbbbb);
+
+        const kb = this.input.keyboard;
+        kb.on("keydown-RIGHT", () => this.go(this.index + 1));
+        kb.on("keydown-LEFT", () => this.go(this.index - 1));
+        kb.on("keydown-SPACE", () => this.go(this.index));
+        kb.on("keydown-A", () => { this.auto = !this.auto; this.updateLabel(); if (this.auto && !this.busy) this.go(this.index + 1); });
+        this.input.on("pointerdown", (p) => this.go(this.index + (p.x < 320 ? -1 : 1)));
+        this.go(0);
+      }
+
+      updateLabel() {
+        const n = TRANSITIONS.length;
+        this.label.setText(`${this.index + 1}/${n}  ${TRANSITIONS[this.index].name}${this.auto ? "" : "  (fermo)"}`);
+      }
+
+      go(i) {
+        if (this.busy) return;
+        this.busy = true;
+        this.index = (i + TRANSITIONS.length) % TRANSITIONS.length;
+        this.updateLabel();
+        const draw = TRANSITIONS[this.index].make();
+        playCover(this, draw, {
+          from: 0, to: 1, ms: COVER_MS,
+          onDone: (g) => {
+            this.time.delayedCall(HOLD_MS, () => {
+              g.destroy();
+              this.mapIndex = (this.mapIndex + 1) % MAPS.length;
+              this.bg.setTexture(MAPS[this.mapIndex]);
+              playCover(this, draw, {
+                from: 1, to: 0, ms: REVEAL_MS,
+                onDone: (g2) => {
+                  g2.destroy();
+                  this.busy = false;
+                  if (this.auto) this.time.delayedCall(PAUSE_MS, () => { if (this.auto && !this.busy) this.go(this.index + 1); });
+                },
+              });
+            });
+          },
+        });
+      }
+    }
+
+    new Phaser.Game({
+      type: Phaser.AUTO, parent: "game", width: 640, height: 360, backgroundColor: "#000",
+      pixelArt: true, roundPixels: true,
+      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+      scene: Preview,
+    });
+  </script>
+</body>
+</html>
