@@ -75,11 +75,16 @@ export default class MathText extends Phaser.GameObjects.Container {
 
   place(it, dx, dy) {
     const color = it.color ?? this.color;
-    if (it.kind === "text") {
-      this.add(this.scene.add.bitmapText(it.x + dx, Math.round(it.y + dy), it.font, it.s).setTint(color));
-    } else {
-      this.add(this.scene.add.rectangle(it.x + dx, Math.round(it.y + dy), it.w, 1, color).setOrigin(0, 0));
-    }
+    const piece = it.kind === "text"
+      ? this.scene.add.bitmapText(it.x + dx, Math.round(it.y + dy), it.font, it.s).setTint(color)
+      : this.scene.add.rectangle(it.x + dx, Math.round(it.y + dy), it.w, 1, color).setOrigin(0, 0);
+    this.add(piece.setScrollFactor(this.scrollFactorX, this.scrollFactorY));
+  }
+
+  /** Phaser usa lo scroll factor di ogni pezzo, non quello del container: nell'HUD
+   *  (scroll factor 0) devono averlo anche i pezzi */
+  setScrollFactor(x, y = x) {
+    return super.setScrollFactor(x, y, true);
   }
 
   /** dispone una riga di pezzi attorno all'asse y = 0; ritorna { items, width, top, bottom } */
@@ -153,6 +158,11 @@ export default class MathText extends Phaser.GameObjects.Container {
       else if (child.setFillStyle) child.setFillStyle(color);
     }
     return this;
+  }
+
+  /** come BitmapText.setTint: chi riceve un'etichetta (valueLabel) non sa quale delle due e' */
+  setTint(color) {
+    return this.setColor(color);
   }
 
   destroy(fromScene) {

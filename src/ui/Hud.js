@@ -1,6 +1,7 @@
 import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H, BLU, ROSSO, VIOLA, DEPTH } from "../config/settings.js";
-import { shadedBall, shadowText, fitLabel } from "../core/utils.js";
+import { shadedBall, shadowText } from "../core/utils.js";
 import { t } from "../core/i18n.js";
+import { valueLabel } from "./valueLabel.js";
 
 const CHAPTER_FADE_IN = 0.8;
 const CHAPTER_HOLD = 2.5;
@@ -162,25 +163,31 @@ export default class Hud {
   buildSelector() {
     this.selector.forEach((s) => { s.ring.destroy(); s.ball.destroy(); s.label.destroy(); });
     const values = this.run.values;
+    const ringColor = this.run.ringColor ?? VIOLA; // la modalita' Specchio lo cambia a ogni fase
     const startY = H / 2 - ((values.length - 1) * 30) / 2;
     this.selector = values.map((v, i) => {
       const cx = W - 30;
       const cy = startY + i * 30;
       return {
-        ring: this.fixed(this.scene.add.circle(cx, cy, 12).setStrokeStyle(3, VIOLA)),
+        ring: this.fixed(this.scene.add.circle(cx, cy, 12).setStrokeStyle(3, ringColor)),
         ball: this.fixed(this.scene.add.image(cx, cy, shadedBall(this.scene, "ball_sel", 11, 0xebebeb))),
-        // "-1/2" e' piu' largo della pallina: si rimpicciolisce finche' ci sta
-        label: fitLabel(this.fixed(this.scene.add.bitmapText(cx, cy, "gold12", String(v)).setOrigin(0.5)), 20),
+        // le frazioni (modalita' Specchio) impilate, gli interi troppo larghi rimpiccioliti
+        label: this.fixed(valueLabel(this.scene, cx, cy, v, { maxW: 20 })),
       };
     });
-    this.selectorValues = values.join(",");
+    this.selectorValues = this.selectorKey();
+  }
+
+  /** valori e colore dell'anello: se cambia qualcosa il selettore si ricostruisce */
+  selectorKey() {
+    return `${this.run.values.join(",")}|${this.run.ringColor ?? ""}`;
   }
 
   update(dt, pointer) {
     const run = this.run;
     this.score.setText(`: ${run.score}`);
 
-    if (run.values.join(",") !== this.selectorValues) this.buildSelector();
+    if (this.selectorKey() !== this.selectorValues) this.buildSelector();
     this.selector.forEach((s, i) => {
       const selected = i === run.valueIndex;
       s.ring.setVisible(selected);

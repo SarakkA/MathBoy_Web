@@ -1,6 +1,7 @@
-import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H, DEPTH, CONTACT_DPS } from "../config/settings.js";
+import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H, DEPTH, CONTACT_DPS, VIOLA } from "../config/settings.js";
 import { t } from "../core/i18n.js";
-import { shadowText, shadedBall, fitLabel, formatDuration, overlaps } from "../core/utils.js";
+import { shadowText, shadedBall, formatDuration, overlaps } from "../core/utils.js";
+import { valueLabel } from "../ui/valueLabel.js";
 import { newMirrorRun } from "../core/run.js";
 import { getProfile } from "../core/profile.js";
 import { mirrorEquation } from "../math/generators.js";
@@ -20,25 +21,29 @@ import BaseLevelScene from "./BaseLevelScene.js";
 const MAP = "Specchio_map";      // tools/make_mirror_map.py
 const QUOTA = 4;                 // equazioni da risolvere per passare alla fase dopo
 const F = (n, d) => new Frac(n, d);
+// tag: il proiettile che rappresenta la fase nella barra dell'HUD
+// ring: colore dell'anello del proiettile scelto (selettore, barra delle fasi, schermata del
+// cambio): ogni tipo di proiettile ha il suo, quelli normali il rosa delle altre modalita'
+// (la terza fase torna a quello della prima)
+const RING = { int: VIOLA, neg: 0xff9f1c, frac: 0xffd23f, negFrac: 0xb388ff };
 const PHASES = [
-  { tag: "1", values: [1, 2, 3, 5], gen: "int", hint: null },
-  { tag: "-1", values: [-1, -2, -3, -5], gen: "int", hint: "web.mirror_hint_neg" },
-  { tag: "1", values: [1, 2, 3, 5], gen: "int", hint: "web.mirror_hint_back" },
-  { tag: "1/2", values: [1, F(1, 2), F(1, 3), F(1, 5)], gen: "frac", hint: "web.mirror_hint_frac" },
-  { tag: "-1/2", values: [-1, F(-1, 2), F(-1, 3), F(-1, 5)], gen: "frac", hint: "web.mirror_hint_negfrac" },
+  { tag: 1, values: [1, 2, 3, 5], gen: "int", ring: RING.int },
+  { tag: -1, values: [-1, -2, -3, -5], gen: "int", ring: RING.neg },
+  { tag: 1, values: [1, 2, 3, 5], gen: "int", ring: RING.int },
+  { tag: F(1, 2), values: [1, F(1, 2), F(1, 3), F(1, 5)], gen: "frac", ring: RING.frac },
+  { tag: F(-1, 2), values: [-1, F(-1, 2), F(-1, 3), F(-1, 5)], gen: "frac", ring: RING.negFrac },
 ];
+const FRAC_BULLET_RADIUS = 9;    // colpi piu' grossi nelle fasi con le frazioni: ci stanno impilate
 
 // colpi delle equazioni
 const FIRE_MIN = 3;              // s tra un colpo e il successivo (a caso tra min e max)
 const FIRE_MAX = 5;
 const FIRE_FIRST = [1.5, 3.5];   // s prima del primo colpo di un'equazione appena comparsa
 const RATE_STEP = 0.85;          // a ogni fase si spara un po' piu' spesso
-const WARN = 0.4;                // s di preavviso: l'equazione diventa rossa e pulsa
 const SHOT_SPEED = 95;           // px/s, +SHOT_SPEED_STEP a ogni fase
 const SHOT_SPEED_STEP = 8;
 const SHOT_DAMAGE = 125;         // 4 colpi su 500 HP
 const INVULN = 0.5;              // s di invulnerabilita' dopo un colpo
-const WARN_COLOR = 0xdc3232;
 const BOB_SPEED = [26, 40];      // px/s delle equazioni che vanno su e giu' sopra l'acqua
 const BOB_MARGIN = 30;           // px dal bordo dello stagno dove rimbalzano
 
@@ -51,6 +56,19 @@ const BANNER_FLIP_MS = 700;      // i proiettili vecchi si girano nei nuovi
 const BANNER_CLICK_MS = 1300;    // da qui si puo' chiudere con un click
 const BANNER_AUTO_MS = 5000;     // poi si chiude da sola
 const END_FADE_MS = 900;
+
+// HUD in alto al centro: cronometro, una pallina per fase collegate da una linea, "Fase 3/5"
+const HUD_W = 172;
+const HUD_TOP = 4;
+const HUD_H = 68;
+const CHIP_Y = 45;               // centro delle palline delle fasi
+const CHIP_GAP = 30;
+const CHIP_R = 9;                // fasi passate e future
+const CHIP_NOW_R = 11;           // fase in corso, con l'anello viola che respira
+const CHIP_DONE = 0x2e8b3a;
+const CHIP_NOW = 0xebebeb;
+const CHIP_NEXT = 0x5a5a72;
+const CAPTION_Y = 63;
 
 export default class MirrorScene extends BaseLevelScene {
   constructor() {
@@ -80,20 +98,21 @@ export default class MirrorScene extends BaseLevelScene {
     this.banner = null;
     this.phaseDone = false;
 
-    // HUD: cronometro in alto al centro, sotto le cinque fasi (le future sono "?")
+    // HUD: un riquadro in alto al centro con cronometro, fasi e "Fase 3/5"
+    const left = W / 2 - HUD_W / 2;
     this.add.graphics().setScrollFactor(0).setDepth(DEPTH.hud - 1)
-      .fillStyle(0x000000, 0.45).fillRoundedRect(W / 2 - 40, 4, 80, 30, 6)
-      .lineStyle(1, 0xffffff, 0.35).strokeRoundedRect(W / 2 - 39.5, 4.5, 79, 29, 6);
-    this.timerText = shadowText(this, W / 2, 8, "gold24", "0:00").setOrigin(0.5, 0)
+      .fillStyle(0x000000, 0.45).fillRoundedRect(left, HUD_TOP, HUD_W, HUD_H, 6)
+      .lineStyle(1, 0xffffff, 0.35).strokeRoundedRect(left + 0.5, HUD_TOP + 0.5, HUD_W - 1, HUD_H - 1, 6);
+    this.timerText = shadowText(this, W / 2, HUD_TOP + 3, "gold24", "0:00").setOrigin(0.5, 0)
       .setScrollFactor(0).setDepth(DEPTH.hud);
-    this.phaseBar = this.add.graphics().setScrollFactor(0).setDepth(DEPTH.hud - 1);
-    this.phaseLabels = PHASES.map((_, i) => this.add.bitmapText(this.phaseBoxX(i), 46, "gold10", "?")
-      .setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH.hud));
-    this.progressText = shadowText(this, 12, 50, "gold12", "").setOrigin(0, 0.5)
+    this.phaseLine = this.add.graphics().setScrollFactor(0).setDepth(DEPTH.hud - 0.5);
+    this.phaseChips = [];
+    this.phaseRing = this.add.circle(0, CHIP_Y, CHIP_NOW_R + 2)
+      .setScrollFactor(0).setDepth(DEPTH.hud + 0.2);
+    this.phaseCaption = shadowText(this, W / 2, CAPTION_Y, "gold10", "").setOrigin(0.5)
       .setScrollFactor(0).setDepth(DEPTH.hud);
     this.blip = this.sound.add("blip_sfx", { volume: 0.35 });
     this.drawPhaseBar();
-    this.updateProgress();
 
     this.enemies = this.spawnPoints.map((p) => this.spawnAt(p));
     // uscendo (pausa -> menu) durante la schermata del cambio: via gli ascoltatori del click
@@ -107,26 +126,53 @@ export default class MirrorScene extends BaseLevelScene {
 
   // --- HUD ---
 
-  phaseBoxX(i) {
-    return W / 2 + (i - (PHASES.length - 1) / 2) * 26;
+  phaseX(i) {
+    return W / 2 + (i - (PHASES.length - 1) / 2) * CHIP_GAP;
   }
 
-  /** caselle delle fasi: passate verdi, quella in corso viola, le future grigie col "?" */
-  drawPhaseBar() {
-    const g = this.phaseBar.clear();
-    PHASES.forEach((p, i) => {
-      const x = this.phaseBoxX(i) - 11;
-      const color = i < this.phase ? 0x2e8b3a : i === this.phase ? 0x6464c8 : 0x000000;
-      g.fillStyle(color, i > this.phase ? 0.45 : 0.85).fillRoundedRect(x, 39, 22, 14, 3);
-      g.lineStyle(1, 0xffffff, i === this.phase ? 0.9 : 0.35).strokeRoundedRect(x + 0.5, 39.5, 21, 13, 3);
-      fitLabel(this.phaseLabels[i].setText(i <= this.phase ? p.tag : "?").setScale(1), 20);
+  /** una pallina per fase col suo proiettile: passate verdi, quella in corso chiara (piu'
+   *  grande, anello del colore dei suoi proiettili), le future scure col "?".
+   *  pop: la fase in corso entra con un rimbalzo */
+  drawPhaseBar(pop = false) {
+    for (const c of this.phaseChips) { c.ball.destroy(); c.label.destroy(); }
+    const fixed = (o, d = 0) => o.setScrollFactor(0).setDepth(DEPTH.hud + d);
+    // la linea che le collega: verde fino alla fase in corso
+    const g = this.phaseLine.clear();
+    for (let i = 0; i < PHASES.length - 1; i++) {
+      const done = i < this.phase;
+      g.lineStyle(2, done ? CHIP_DONE : 0x6a6a80, done ? 1 : 0.6)
+        .lineBetween(this.phaseX(i), CHIP_Y, this.phaseX(i + 1), CHIP_Y);
+    }
+    this.phaseChips = PHASES.map((p, i) => {
+      const x = this.phaseX(i);
+      const now = i === this.phase;
+      const [key, r, color] = i < this.phase ? ["mirror_chip_done", CHIP_R, CHIP_DONE]
+        : now ? ["mirror_chip_now", CHIP_NOW_R, CHIP_NOW] : ["mirror_chip_next", CHIP_R, CHIP_NEXT];
+      const ball = fixed(this.add.image(x, CHIP_Y, shadedBall(this, key, r, color)));
+      const label = fixed(i > this.phase
+        ? this.add.bitmapText(x, CHIP_Y, "gold12", "?").setOrigin(0.5).setTint(0xdcdcf0)
+        : valueLabel(this, x, CHIP_Y, p.tag, { maxW: r * 2 - 2, color: now ? 0x000000 : 0xffffff }), 0.1);
+      return { ball, label };
     });
+    this.phaseRing.setX(this.phaseX(this.phase)).setStrokeStyle(2, PHASES[this.phase].ring);
+    this.run.ringColor = PHASES[this.phase].ring; // anello del selettore (Hud)
+    this.phaseCaption.setText(t("web.mirror_progress", { p: this.phase + 1, n: PHASES.length }));
+    if (!pop) return;
+    const c = this.phaseChips[this.phase];
+    this.tweens.add({ targets: [c.ball, c.label, this.phaseRing], scale: { from: 0.3, to: 1 }, duration: 400, ease: "Back.Out" });
+    for (const o of [this.phaseCaption.main, this.phaseCaption.shadow]) {
+      this.tweens.add({ targets: o, scale: { from: 1.5, to: 1 }, duration: 300, ease: "Back.Out" });
+    }
   }
 
-  updateProgress() {
-    this.progressText.setText(t("web.mirror_progress", {
-      p: this.phase + 1, n: PHASES.length, k: this.phaseSolved, q: QUOTA,
-    }));
+  /** l'anello della fase in corso respira */
+  updatePhaseRing(time) {
+    const k = (Math.sin(time / 220) + 1) / 2;
+    this.phaseRing.setRadius(CHIP_NOW_R + 2 + Math.round(k)).setAlpha(0.6 + 0.4 * k);
+  }
+
+  bulletOptions() {
+    return PHASES[this.phase].gen === "frac" ? { radius: FRAC_BULLET_RADIUS } : {};
   }
 
   // --- equazioni ---
@@ -143,7 +189,6 @@ export default class MirrorScene extends BaseLevelScene {
     e.phase = this.phase;
     e.vy = Phaser.Math.Between(...BOB_SPEED) * (Math.random() < 0.5 ? -1 : 1);
     e.fireT = Phaser.Math.FloatBetween(...FIRE_FIRST);
-    e.warning = false;
     return e;
   }
 
@@ -161,20 +206,13 @@ export default class MirrorScene extends BaseLevelScene {
     }
   }
 
-  /** l'equazione diventa rossa per WARN secondi, poi spara verso il player */
+  /** ogni equazione spara verso il player a intervalli casuali, senza preavviso */
   updateShooters(dt) {
     const p = this.player;
     for (const e of this.enemies) {
       if (e.isSkeleton || e.solved || e.dead) continue;
       e.fireT -= dt;
-      if (!e.warning && e.fireT <= WARN) {
-        e.warning = true;
-        e.text.setColor(WARN_COLOR);
-        this.tweens.add({ targets: e.text, scale: { from: 1, to: 1.25 }, duration: WARN * 500, yoyo: true });
-      }
       if (e.fireT > 0) continue;
-      e.warning = false;
-      e.text.setColor(0x000000);
       e.fireT = Phaser.Math.FloatBetween(FIRE_MIN, FIRE_MAX) * this.fireRate;
       if (p.isDead) continue;
       const c = p.center;
@@ -257,13 +295,8 @@ export default class MirrorScene extends BaseLevelScene {
   onBulletHit(bullet, enemy) {
     if (!enemy.solved || enemy.counted || enemy.phase !== this.phase || this.gameState !== "play") return;
     enemy.counted = true;
-    enemy.warning = false;
     this.phaseSolved++;
     this.totalSolved++;
-    this.updateProgress();
-    for (const o of [this.progressText.main, this.progressText.shadow]) {
-      this.tweens.add({ targets: o, scale: { from: 1.4, to: 1 }, duration: 200, ease: "Back.Out" });
-    }
     this.floatingText({ x: enemy.x, y: enemy.y - 10 }, "+1", 0xffd700);
     // il cambio di fase ripulisce il campo: lo si fa a fine updateBullets, non a meta' giro
     if (this.phaseSolved >= QUOTA) this.phaseDone = true;
@@ -321,36 +354,35 @@ export default class MirrorScene extends BaseLevelScene {
 
     // i proiettili della fase vecchia, che si girano in quelli nuovi
     const n = to.values.length;
+    // frazioni impilate (valueLabel): "-1/2" su una riga e rimpicciolito non si leggeva
+    const labelOpts = { font: "gold24", fracFont: "trebuc16", maxW: 28 };
     const balls = to.values.map((v, i) => {
-      const x = W / 2 + (i - (n - 1) / 2) * 44;
+      const x = W / 2 + (i - (n - 1) / 2) * 48;
       const y = H / 2;
-      const ball = keep(fixed(this.add.image(x, y, shadedBall(this, "ball_mirror", 16, 0xebebeb))));
-      const label = keep(fixed(this.add.bitmapText(x, y, "gold16", String(from.values[i] ?? "")).setOrigin(0.5).setTint(0x000000)));
-      fitLabel(label, 28);
-      return { ball, label, value: v };
+      const ring = keep(fixed(this.add.circle(x, y, 19).setStrokeStyle(2, from.ring)));
+      const ball = keep(fixed(this.add.image(x, y, shadedBall(this, "ball_mirror", 17, 0xebebeb))));
+      const oldLabel = keep(fixed(valueLabel(this, x, y, from.values[i] ?? "", { ...labelOpts, color: 0x000000 })));
+      const newLabel = keep(fixed(valueLabel(this, x, y, v, { ...labelOpts, color: 0x000000 }))).setVisible(false);
+      return { ring, ball, oldLabel, newLabel };
     });
     this.time.delayedCall(BANNER_FLIP_MS, () => {
       if (!this.banner) return;
       this.blip.play();
-      // ogni pallina si chiude di taglio e si riapre col valore nuovo
+      // ogni pallina si chiude di taglio e si riapre col valore nuovo e l'anello del suo colore
       balls.forEach((b, i) => {
         this.tweens.add({
-          targets: [b.ball, b.label], scaleX: 0, duration: 140, delay: i * 90,
+          targets: [b.ring, b.ball, b.oldLabel], scaleX: 0, duration: 140, delay: i * 90,
           onComplete: () => {
-            b.label.setText(String(b.value)).setScale(1).setTint(0x6400c8);
-            const s = fitLabel(b.label, 28).scaleY;
-            b.label.scaleX = 0;
-            this.tweens.add({ targets: b.ball, scaleX: 1, duration: 140 });
-            this.tweens.add({ targets: b.label, scaleX: s, duration: 140 });
+            b.oldLabel.setVisible(false);
+            b.ring.setStrokeStyle(2, to.ring);
+            const s = b.newLabel.scaleY; // gli interi troppo larghi sono gia' rimpiccioliti
+            b.newLabel.setVisible(true).scaleX = 0;
+            this.tweens.add({ targets: [b.ring, b.ball], scaleX: 1, duration: 140 });
+            this.tweens.add({ targets: b.newLabel, scaleX: s, duration: 140 });
           },
         });
       });
     });
-    const hint = shadowText(this, W / 2, H / 2 + 44, "gold16", t(to.hint), 0xffffff).setOrigin(0.5)
-      .setScrollFactor(0).setDepth(D).setAlpha(0);
-    keep(hint.main);
-    keep(hint.shadow);
-    this.tweens.add({ targets: [hint.main, hint.shadow], alpha: 1, duration: 300, delay: BANNER_FLIP_MS + 500 });
     const click = keep(fixed(this.add.bitmapText(W / 2, H - 40, "gold12", t(this.controls.isTouch ? "web.continue_touch" : "web.mirror_click"))
       .setOrigin(0.5).setTint(0xaaaaaa).setAlpha(0)));
     this.tweens.add({ targets: click, alpha: 1, duration: 300, delay: BANNER_CLICK_MS });
@@ -381,8 +413,7 @@ export default class MirrorScene extends BaseLevelScene {
     run.values = [...PHASES[this.phase].values];
     run.valueIndex = Math.min(run.valueIndex, run.values.length - 1);
     this.controls.reset();
-    this.drawPhaseBar();
-    this.updateProgress();
+    this.drawPhaseBar(true);
     for (const e of this.enemies) {
       e.setExpr(mirrorEquation(PHASES[this.phase].gen));
       e.phase = this.phase;
@@ -396,6 +427,7 @@ export default class MirrorScene extends BaseLevelScene {
   update(time, delta) {
     const dt = Math.min(delta / 1000, 0.05);
     this.hud.update(dt, this.input.activePointer);
+    this.updatePhaseRing(time);
     if (this.gameState !== "play") return;
     this.elapsed += dt;
     this.timerText.setText(formatDuration(this.elapsed));

@@ -100,7 +100,7 @@ export default class StatsScene extends Phaser.Scene {
     this.result = r;
 
     // --- titolo e sottotitolo ---
-    this.title = this.shadowed(W / 2, -40, "gold32", r.title, 0xffffff, 2);
+    this.title = this.shadowed(W / 2, -40, "gold32", r.title, r.titleTint ?? 0xffffff, 2);
     this.subtitle = r.subtitle
       ? this.shadowed(W / 2, TITLE_Y + 30, "gold12", r.subtitle, 0xaaaaaa).setAlpha(0)
       : null;
@@ -324,11 +324,12 @@ export default class StatsScene extends Phaser.Scene {
         this.submit(MODE.SYSTEMS, { seconds });
       }
     } else if (d.mode === "mirror") {
-      // Specchio: in classifica solo chi completa tutte le fasi, per tempo. Chi perde riprova
+      // Specchio: vittoria (coriandoli e classifica per tempo) o sconfitta (niente festa, riprova)
       const seconds = Math.floor(d.seconds ?? 0);
       r.subtitle = t("web.mirror");
       if (d.won) {
-        r.title = t("stats.level_complete");
+        r.title = t("web.mirror_win");
+        r.titleTint = 0xffd700;
         r.rows = [
           { render: (v) => t("stats.time", { v: formatDuration(v ?? 0) }), value: seconds },
           { render: num("stats.equations"), value: d.solved },
@@ -336,11 +337,12 @@ export default class StatsScene extends Phaser.Scene {
         r.ranking = { mode: MODE.MIRROR, field: "seconds", value: seconds, dir: "ASCENDING" };
         this.submit(MODE.MIRROR, { seconds });
       } else {
-        r.title = t("stats.game_over");
+        r.title = t("web.mirror_lose");
+        r.titleTint = 0xff5a5a;
+        r.noConfetti = true;
         r.rows = [
           { render: (v) => t("web.mirror_phase_reached", { v: `${v ?? 0} / ${d.phases}` }), value: d.phase },
           { render: num("stats.equations"), value: d.solved },
-          { render: () => t("web.mirror_no_rank"), value: null, tint: 0xff8080 },
         ];
         r.retry = "Mirror";
       }
@@ -566,8 +568,9 @@ export default class StatsScene extends Phaser.Scene {
     this.title.setY(Math.round(-40 + (TITLE_Y + 40) * Bounce.Out(kt) + bob));
     if (!this.titleLanded && kt >= 1) {
       this.titleLanded = true;
-      // nel multiplayer i coriandoli sono solo per chi vince (updateFighters)
-      if (loud && !this.result.players) {
+      // nel multiplayer i coriandoli sono solo per chi vince (updateFighters); niente festa
+      // per una sconfitta (noConfetti)
+      if (loud && !this.result.players && !this.result.noConfetti) {
         this.poppers[0].explode(45, 30, H + 4);
         this.poppers[1].explode(45, W - 30, H + 4);
         this.coinSfx.play();
