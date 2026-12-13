@@ -6,6 +6,7 @@ import InputController from "../core/input.js";
 import { getProfile } from "../core/profile.js";
 import { requiredShots } from "../math/bulletCost.js";
 import Frac from "../math/fraction.js";
+import { Sym } from "../math/physics.js";
 import Player from "../entities/Player.js";
 import Bullet from "../entities/Bullet.js";
 import Coin from "../entities/Coin.js";
@@ -152,9 +153,10 @@ export default class BaseLevelScene extends Phaser.Scene {
     const run = this.run;
     const allowed = kind === "add" ? run.canAdd : run.canSub;
     // col proiettile "x" niente carica: x·x e ÷x non esistono in questo gioco
-    // (i proiettili frazionari della modalita' Specchio invece si caricano)
+    // (si caricano invece le frazioni dello Specchio e le lettere della Fisica)
     const v = selectedValue(run);
-    const canCharge = (kind === "add" ? run.canMul : run.canDiv) && (typeof v === "number" || v instanceof Frac);
+    const canCharge = (kind === "add" ? run.canMul : run.canDiv)
+      && (typeof v === "number" || v instanceof Frac || v instanceof Sym);
     if (!allowed) return;
     if (canCharge) this.charging[kind] = 0;
     else this.shoot(kind === "add" ? Op.ADD : Op.SUB);
@@ -233,7 +235,8 @@ export default class BaseLevelScene extends Phaser.Scene {
         // stanza sblocca proiettili nuovi e il costo calcolato allo spawn sarebbe gonfiato
         // (le righe dei sistemi non hanno startExpr: li' la precisione non si calcola)
         if (e.solved && e.startExpr) this.run.bulletsRequired = (this.run.bulletsRequired || 0) + requiredShots(e.startExpr, this.run.values);
-        this.floatingText(e.topRight, shotLabel(b.op, b.value), b.color);
+        // il Gold non ha le lettere greche della Fisica
+        this.floatingText(e.topRight, shotLabel(b.op, b.value), b.color, b.value instanceof Sym ? "trebuc12" : "gold12");
         this.onBulletHit(b, e);
         hit = true;
       }
@@ -282,8 +285,8 @@ export default class BaseLevelScene extends Phaser.Scene {
     this.hpBar.lineStyle(1, 0xffffff, 0.7).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   }
 
-  floatingText(pos, text, color) {
-    const ft = this.add.bitmapText(pos.x, pos.y, "gold12", text).setOrigin(0.5).setTint(color).setDepth(DEPTH.worldFx);
+  floatingText(pos, text, color, font = "gold12") {
+    const ft = this.add.bitmapText(pos.x, pos.y, font, text).setOrigin(0.5).setTint(color).setDepth(DEPTH.worldFx);
     this.tweens.add({ targets: ft, y: pos.y - 14, alpha: 0, duration: 700, onComplete: () => ft.destroy() });
   }
 }

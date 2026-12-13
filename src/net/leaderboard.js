@@ -26,12 +26,13 @@ export const MODE = {
   QX: "Mondo QX",
   EQ: "Mondo EQ",
   SURVIVOR: "Survivor",
-  PARAMETRIC: "Letterale",
+  PARAMETRIC: "Letterale", // ormai solo dal desktop: sul web al suo posto c'e' la Fisica
   ONE_MINUTE: "1 Minute",
   // solo web (il desktop non le ha)
   SYSTEMS: "Sistemi",
   COOP: "Coop",
   MIRROR: "Specchio",
+  PHYSICS: "Fisica",
 };
 
 // (mode|field|dir|limit|thenField|thenDir) -> { time, rows }: non si interroga il db a ogni apertura.

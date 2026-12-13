@@ -1,5 +1,5 @@
 // Profilo del giocatore salvato nel browser: nome, personaggio, mondi sbloccati, monete totali,
-// record di Survivor, Parametrico e 1 Minuto. Nel gioco desktop queste cose stanno in memoria (game_manager.py:
+// record di Survivor e 1 Minuto. Nel gioco desktop queste cose stanno in memoria (game_manager.py:
 // player_name, player_skin, unlocked_modes, total_score, records) e si perdono chiudendo il gioco.
 //
 // ?unlock=all nell'indirizzo sblocca tutti i mondi (comodo per i test).
@@ -11,7 +11,7 @@ const STORY = ["Z", "Q", "ZX", "QX", "EQ"];
 // false = progressione normale: Z -> Q -> ZX -> QX -> EQ -> modalita' extra.
 export const UNLOCK_EVERYTHING = false;
 
-const DEFAULT = { name: "", skin: 0, unlocked: { Z: true }, totalScore: 0, records: { survivor: 0, parametric: 0, oneMinute: 0 } };
+const DEFAULT = { name: "", skin: 0, unlocked: { Z: true }, totalScore: 0, records: { survivor: 0, oneMinute: 0 } };
 
 let profile = load();
 
@@ -72,15 +72,6 @@ function setRecord(key, value) {
   const old = profile.records[key] || 0;
   profile.records[key] = Math.max(old, value);
   return value > old;
-}
-
-/** fine del Parametrico: somma le monete e tiene il punteggio piu' alto (add_record_letterale).
- *  Ritorna true se e' un record nuovo. */
-export function addParametricResult(coins) {
-  profile.totalScore += coins;
-  const isRecord = setRecord("parametric", coins);
-  save();
-  return isRecord;
 }
 
 /** fine del Survivor: somma le monete e tiene il livello piu' alto (add_record_survivor).

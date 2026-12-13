@@ -11,12 +11,12 @@ Non c'è nessun build step e nessuna dipendenza da installare: sono moduli JavaS
   - Eqz: equazioni di primo grado da portare a "x = numero", più una quarta stanza col **BOSS**: il baule dà il proiettile "x" (sposta le x da un lato all'altro dell'uguale), poi sbuca un'equazione con la x da tutte e due le parti che sputa numeri a ondate (anello, ventaglio mirato, spirale);
 - baule e dialoghi, armi che si sbloccano, monete, vite, statistiche e sblocco del mondo successivo;
 - modalità **Survivor**: ondate infinite, boss-equazione con minion, carte potenziamento a ogni livello, pozioni ghiaccio / elettrico / fuoco;
-- modalità **Parametrico**: equazioni con i parametri a e b che cadono dall'alto, munizioni a, b, −1, 2; si perde una vita se toccano la striscia rossa;
+- modalità **Fisica** (solo web, al posto del Parametrico del desktop): le formule più famose cadono dall'alto e si gira ognuna fino a isolare la lettera gialla (la formula inversa). Sette manche per argomento, ognuna con le sue lettere come proiettili; risolte 4 formule si passa alla successiva. Si perde una vita se una formula tocca la striscia rossa; in classifica (per tempo) solo chi completa tutte le manche. `?round=5` nell'indirizzo parte dalla quinta manche (non vale per la classifica). Manche e formule stanno in `src/config/physics.js`: aggiungerne una è una riga;
 - modalità **1 Minuto**: 60 secondi per risolvere più equazioni possibile; ogni equazione risolta viene sostituita da una nuova nello stesso punto;
 - modalità **Specchio** (solo web), "ragiona al contrario": cinque fasi (proiettili 1 2 3 5, poi −1 −2 −3 −5, di nuovo normali, 1 ½ ⅓ ⅕, infine −1 −½ −⅓ −⅕); risolte 4 equazioni i proiettili cambiano, così il + può togliere e il × dividere. Le equazioni vanno su e giù sopra due stagni e sparano; ogni minuto esce da terra uno scheletro con un'equazione in testa che ti insegue e attacca con la spada (`?skeleton=10` nell'indirizzo per farli uscire ogni 10 s). C'è una vita sola: in classifica (per tempo) solo chi completa tutte le fasi;
 - **multiplayer online**, Sfida (versus) e Coop, sullo stesso server del gioco desktop: chi gioca dal browser e chi dal .exe finiscono nelle stesse partite;
 - **Arena online** (solo web): versus tutti contro tutti fino a 5 giocatori sulla mappa del multiplayer, 5 minuti. Il primo entrato (l'host) preme START quando ci sono almeno 3 giocatori; a 5 parte da sola. Classifica finale per kill, a parità meno morti;
-- **classifiche online**, le stesse del gioco desktop (Firestore): campagna (con precisione e voto; ordinata per voto, a pari voto per tempo), Survivor, Parametrico e 1 Minuto inviano il punteggio a fine partita. Solo web: **Sistemi** (per tempo, solo partite finite) e **Coop** (per squadra: kill di squadra, rianimazioni, ace);
+- **classifiche online**, le stesse del gioco desktop (Firestore): campagna (con precisione e voto; ordinata per voto, a pari voto per tempo), Survivor e 1 Minuto inviano il punteggio a fine partita (quella del Parametrico si può vedere, ma ci scrive solo il desktop). Solo web: **Sistemi**, **Specchio** e **Fisica** (per tempo, solo partite finite) e **Coop** (per squadra: kill di squadra, rianimazioni, ace);
 - **schermata di fine partita** animata: le statistiche compaiono una alla volta e i numeri contano fino al valore, timbro del voto, record, posizione in classifica e bottone per aprire la classifica della modalità;
 - pagina dei **crediti**.
 
@@ -102,6 +102,7 @@ src/
     settings.js          costanti prese dal gioco Python (velocità, HP, danni, profondità)
     worlds.js            mondi e stanze: mappa, livello dei nemici, contenuto del baule
     survivor.js          Survivor: ondate, carte potenziamento, pozioni
+    physics.js           Fisica: manche, formule e proiettili
     skins.js             i tre personaggi: fogli, righe e frame delle animazioni
     webStrings.js        stringhe che esistono solo nella versione web
   core/
@@ -118,7 +119,8 @@ src/
     linear.js            espressioni a·x + b ed equazioni di primo grado
     tokens.js            da espressione a pezzi da impaginare (convenzioni del LaTeX di sympy)
     generators.js        formule dei nemici per tipo e livello
-    symbolic.js          Parametrico: equazioni con a e b (forma iniziale come sympy, poi cancel)
+    physics.js           Fisica: formule con tante lettere, proiettili-lettera (Sym)
+    symbolic.js          Parametrico del desktop: equazioni con a e b (per ora non usato dal gioco)
     sympyParse.js        legge le formule che manda il server online
     bulletCost.js        colpi minimi per risolvere un nemico (per la precisione)
   scenes/
@@ -129,7 +131,7 @@ src/
     LevelScene.js        una stanza qualsiasi di un mondo (porta, baule, tutorial)
     BossScene.js         stanza del boss di Eqz (EQ_4): comparsa, movimento, ondate di numeri
     SurvivorScene.js     modalità Survivor
-    ParametricScene.js   modalità Parametrico
+    PhysicsScene.js      modalità Fisica
     OneMinuteScene.js    modalità 1 Minuto
     OnlineLobbyScene.js  coda online: connessione, nomi, attesa degli altri giocatori
     NetMatchScene.js     parte comune delle partite online (predizione, snapshot, proiettili, timer)
@@ -140,6 +142,7 @@ src/
   entities/              Player, Bullet, Coin, Chest, Door, Potion, enemies/MathEnemy (numero, polinomio o equazione)
   ui/                    Hud, DialogBox, TouchControls, UpgradeOverlay, mathText, menuBackground, weaponIcon, floatingReward, floaters
 tests/algebra.mjs        test del motore algebrico: node tests/algebra.mjs
+tests/physics.mjs        test della Fisica (ogni formula si risolve coi proiettili della manche): node tests/physics.mjs
 tests/parametric.mjs     test del Parametrico contro 120 casi calcolati con sympy: node tests/parametric.mjs
 tests/sympyParse.mjs     test del parser delle formule del server online: node tests/sympyParse.mjs
 tests/bulletCost.mjs     test dei colpi minimi contro 1000 casi calcolati con bullet_cost.py: node tests/bulletCost.mjs
@@ -155,7 +158,7 @@ tests/bulletCost.mjs     test dei colpi minimi contro 1000 casi calcolati con bu
 | (solo web per ora) boss di Eqz, mappa `EQ_4.tmx` | `scenes/BossScene.js` |
 | `survivor_state.py`, `upgrade_overlay.py`, `upgrade_speed.py`, `potion.py` | `scenes/SurvivorScene.js`, `config/survivor.js`, `ui/UpgradeOverlay.js`, `entities/Potion.js` |
 | `credits_state.py`, `utils/floaters.py` | `scenes/CreditsScene.js` |
-| `letterale_state.py`, `enemy_parametric.py` | `scenes/ParametricScene.js`, `math/symbolic.js` |
+| `letterale_state.py`, `enemy_parametric.py` | `math/symbolic.js` (sul web la modalità è diventata Fisica: `scenes/PhysicsScene.js`) |
 | `one_minute_state.py` | `scenes/OneMinuteScene.js` |
 | `utils/bullet_cost.py`, `game_manager.py` `compute_accuracy` / `compute_grade` | `math/bulletCost.js`, `core/grade.js` |
 | `utils/floaters.py` | `ui/floaters.js` |
@@ -187,7 +190,9 @@ Il gioco desktop usa sympy per la matematica e LaTeX (matplotlib) per disegnare 
 2. **Pezzi** (`tokens.js`): testo, frazione, segno, operatore. Seguono le convenzioni del LaTeX di sympy: `\frac{3x}{2}` con la x nel numeratore, il meno davanti alla frazione, il termine noto dopo la x.
 3. **Disegno** (`ui/mathText.js`): mette i pezzi su una riga, tutti sullo stesso asse orizzontale. Le frazioni hanno cifre più piccole, impilate attorno a una barra di 1 px. Per allineare l'inchiostro delle cifre senza spazi vuoti usa `assets/fonts/metrics.json`, misurato dallo script di export.
 
-**Parametrico** (`symbolic.js`): ogni lato dell'equazione ha due forme. Prima del primo colpo è un albero costruito con le stesse semplificazioni automatiche di sympy (i numeri si distribuiscono sulle somme, le lettere no), così si vede la struttura, es. `b(x/2 + 1) = 3`. Dopo un colpo diventa la forma di `sympy.cancel`: polinomio espanso diviso un monomio. Anche l'ordine dei termini è quello di sympy (lessicografico a > b > x, con l'eccezione `1 - x`). `tests/parametric.mjs` lo verifica contro sympy.
+**Fisica** (`physics.js`): si divide solo per lettere e numeri, mai per una somma, quindi ogni lato è sempre una somma di monomi con esponenti anche negativi (F/S = F·S⁻¹). I conti sono esatti e ogni colpo si annulla col suo inverso; la frazione si ricompone solo per disegnarla.
+
+**Parametrico** (`symbolic.js`, non più usato dal gioco): ogni lato dell'equazione ha due forme. Prima del primo colpo è un albero costruito con le stesse semplificazioni automatiche di sympy (i numeri si distribuiscono sulle somme, le lettere no), così si vede la struttura, es. `b(x/2 + 1) = 3`. Dopo un colpo diventa la forma di `sympy.cancel`: polinomio espanso diviso un monomio. Anche l'ordine dei termini è quello di sympy (lessicografico a > b > x, con l'eccezione `1 - x`). `tests/parametric.mjs` lo verifica contro sympy.
 
 Il nemico (`MathEnemy`) non sa che formula ha: chiama solo queste tre funzioni. Per un tipo nuovo di formula (es. secondo grado, x su entrambi i lati) basta una classe con la stessa interfaccia.
 
@@ -198,7 +203,7 @@ Il nemico (`MathEnemy`) non sa che formula ha: chiama solo queste tre funzioni. 
 
 ## Classifiche online
 
-`src/net/leaderboard.js` parla con Firestore via REST (niente SDK, niente CDN): raccolta `scores`, la stessa che usa il desktop (`src/utils/firebase.py`). I nomi delle modalità su Firestore (`"Survivor"`, `"Letterale"`, `"Mondo Z"`…) sono condivisi col desktop e non vanno tradotti. `"Sistemi"` e `"Coop"` esistono solo nel web.
+`src/net/leaderboard.js` parla con Firestore via REST (niente SDK, niente CDN): raccolta `scores`, la stessa che usa il desktop (`src/utils/firebase.py`). I nomi delle modalità su Firestore (`"Survivor"`, `"Letterale"`, `"Mondo Z"`…) sono condivisi col desktop e non vanno tradotti. `"Sistemi"`, `"Specchio"`, `"Fisica"` e `"Coop"` esistono solo nel web.
 
 **Coop**: un documento per squadra (`name` e `mate`, in ordine alfabetico). Lo inviano tutti e due i giocatori con lo stesso ID, ricavato da nomi e statistiche: il secondo invio riceve 409 (esiste già) e non lo duplica, anche se il compagno gioca dal .exe.
 

@@ -3,7 +3,7 @@
 <info face="trebuc.ttf" size="15"/>
 <common lineHeight="19" base="15" scaleW="272" scaleH="140" pages="1"/>
 <pages><page id="0" file="trebuc16.png"/></pages>
-<chars count="99">
+<chars count="102">
   <char id="32" x="0" y="0" width="8" height="19" xoffset="0" yoffset="0" xadvance="5" page="0"/>
   <char id="33" x="17" y="0" width="9" height="19" xoffset="0" yoffset="0" xadvance="6" page="0"/>
   <char id="34" x="34" y="0" width="8" height="19" xoffset="0" yoffset="0" xadvance="5" page="0"/>
@@ -45,7 +45,7 @@
   <char id="70" x="102" y="40" width="11" height="19" xoffset="0" yoffset="0" xadvance="8" page="0"/>
   <char id="71" x="119" y="40" width="13" height="19" xoffset="0" yoffset="0" xadvance="10" page="0"/>
   <char id="72" x="136" y="40" width="13" height="19" xoffset="0" yoffset="0" xadvance="10" page="0"/>
-  <char id="73" x="153" y="40" width="7" height="19" xoffset="0" yoffset="0" xadvance="4" page="0"/>
+  <char id="73" x="153" y="40" width="10" height="19" xoffset="0" yoffset="0" xadvance="7" page="0"/>
   <char id="74" x="170" y="40" width="10" height="19" xoffset="0" yoffset="0" xadvance="7" page="0"/>
   <char id="75" x="187" y="40" width="12" height="19" xoffset="0" yoffset="0" xadvance="9" page="0"/>
   <char id="76" x="204" y="40" width="11" height="19" xoffset="0" yoffset="0" xadvance="8" page="0"/>
@@ -103,5 +103,8 @@
   <char id="247" x="0" y="120" width="11" height="19" xoffset="0" yoffset="0" xadvance="8" page="0"/>
   <char id="178" x="17" y="120" width="10" height="19" xoffset="0" yoffset="0" xadvance="7" page="0"/>
   <char id="183" x="34" y="120" width="9" height="19" xoffset="0" yoffset="0" xadvance="6" page="0"/>
+  <char id="916" x="51" y="120" width="12" height="19" xoffset="0" yoffset="0" xadvance="9" page="0"/>
+  <char id="955" x="68" y="120" width="11" height="19" xoffset="0" yoffset="0" xadvance="8" page="0"/>
+  <char id="961" x="85" y="120" width="12" height="19" xoffset="0" yoffset="0" xadvance="9" page="0"/>
 </chars>
 </font>

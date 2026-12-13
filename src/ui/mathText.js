@@ -57,10 +57,12 @@ export default class MathText extends Phaser.GameObjects.Container {
    *  keepAxis: l'asse della riga resta in y = 0 invece di centrare il riquadro in verticale
    *  (i pezzi di una riga dei sistemi stanno cosi' sulla stessa linea anche con le frazioni);
    *  textTop / textBottom dicono quanto sporge sopra e sotto.
-   *  highlight: colore dei pezzi con hl: true (i sistemi evidenziano cosi' la sostituzione) */
-  setValue(expr, { keepAxis = false, highlight = null } = {}) {
+   *  highlight: colore dei pezzi con hl: true (i sistemi evidenziano cosi' la sostituzione);
+   *  highlightShadow: ombra nera sotto quei pezzi, per leggerli anche sullo sfondo chiaro */
+  setValue(expr, { keepAxis = false, highlight = null, highlightShadow = false } = {}) {
     this.removeAll(true);
     this.highlight = highlight;
+    this.highlightShadow = highlightShadow;
     const row = this.layout(expr.toTokens(), 0);
     // centra il riquadro in (0, 0): orizzontalmente e, se la riga non e' simmetrica, anche in verticale
     const dx = Math.round(-row.width / 2);
@@ -74,6 +76,11 @@ export default class MathText extends Phaser.GameObjects.Container {
   }
 
   place(it, dx, dy) {
+    if (this.highlightShadow && it.kind === "text" && it.color != null) {
+      const shadow = this.scene.add.bitmapText(it.x + dx + 1, Math.round(it.y + dy) + 1, it.font, it.s).setTint(0x000000);
+      shadow.isShadow = true;
+      this.add(shadow.setScrollFactor(this.scrollFactorX, this.scrollFactorY));
+    }
     const color = it.color ?? this.color;
     const piece = it.kind === "text"
       ? this.scene.add.bitmapText(it.x + dx, Math.round(it.y + dy), it.font, it.s).setTint(color)
@@ -154,7 +161,8 @@ export default class MathText extends Phaser.GameObjects.Container {
   setColor(color) {
     this.color = color;
     for (const child of this.list) {
-      if (child.type === "BitmapText") child.setTint(color);
+      if (child.isShadow) child.setVisible(false); // tutto di un colore: niente da evidenziare
+      else if (child.type === "BitmapText") child.setTint(color);
       else if (child.setFillStyle) child.setFillStyle(color);
     }
     return this;

@@ -25,11 +25,29 @@ WIN = Path("C:/Windows/Fonts")
 NAME, FILE, PIXEL = "trebuc", "trebuc.ttf", True
 # altezza dell'inchiostro delle cifre per livello (Gold: gold16 = 11 px, gold12 = 8, gold10 = 7)
 LEVELS = [("16", 11), ("12", 8), ("10", 7)]
-CHARS = [chr(c) for c in range(32, 127)] + ["×", "÷", "²", "·"]
+CHARS = [chr(c) for c in range(32, 127)] + ["×", "÷", "²", "·", "Δ", "λ", "ρ"]  # lettere greche: modalita' Fisica
 PAD = 1
 # il trattino "-" di MathText si disegna col segno meno vero (U+2212): piu' largo e all'altezza
 # del "+"; a queste misure il trattino di molti font sembra un puntino
 DRAW_AS = {"-": "−"}
+
+
+# la "I" del Trebuchet e' una barretta: in V = RI (Fisica) sembrava un valore assoluto.
+# Le si aggiungono le grazie, SERIF px per lato sopra e sotto
+SERIF = {"16": 2, "12": 1, "10": 1}
+
+
+def with_serifs(font, mode, line_h, n):
+    """(immagine, larghezza) della "I" con le grazie"""
+    img = Image.new("L", (40, line_h), 0)
+    d = ImageDraw.Draw(img)
+    d.fontmode = mode
+    d.text((n + 1, 0), "I", font=font, fill=255)
+    left, top, right, bottom = img.getbbox()
+    for y in (top, bottom - 1):
+        d.line((left - n, y, right - 1 + n, y), fill=255)
+    adv = right + n - (left - n) + 2
+    return img.crop((left - n - 1, 0, left - n - 1 + adv + PAD + 2, line_h)), adv
 
 
 def digit_ink(font, mode):
@@ -75,6 +93,8 @@ def build(name, path, pixel, level, target):
         d = ImageDraw.Draw(img)
         d.fontmode = mode
         d.text((0, 0), glyph, font=font, fill=255)
+        if ch == "I" and pixel:
+            img, adv = with_serifs(font, mode, line_h, SERIF[level])
         cells.append((ch, img, adv))
     # atlante: righe da 16 caratteri
     per_row = 16

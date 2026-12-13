@@ -5,7 +5,7 @@ import { SKINS } from "../config/skins.js";
 import { t } from "../core/i18n.js";
 import { formatDuration } from "../core/utils.js";
 import { computeAccuracy, computeGrade } from "../core/grade.js";
-import { completeWorld, addSurvivorResult, addParametricResult, addOneMinuteResult, getProfile } from "../core/profile.js";
+import { completeWorld, addSurvivorResult, addOneMinuteResult, getProfile } from "../core/profile.js";
 import { sendScore, getPosition, MODE, LOCAL_TEST } from "../net/leaderboard.js";
 import { newRun } from "../core/run.js";
 import { changeScene } from "../ui/transitions.js";
@@ -69,7 +69,8 @@ const gradeColor = (g) => (g < 6 ? 0xff5a5a : g < 8 ? 0xffd700 : 0x6cf07a);
  *  classifica online. Un click durante la comparsa la salta.
  *  Campagna: { run }  -> sblocca il mondo successivo, precisione e voto, classifica del mondo.
  *  Survivor: { mode: "survivor", score, runTime, level, kills } -> record e classifica.
- *  Parametrico: { mode: "parametric", score, runTime } -> record e classifica.
+ *  Specchio e Fisica: { mode: "mirror" | "physics", won, seconds, phase, phases, solved }
+ *  -> vittoria e classifica per tempo, oppure sconfitta e "Riprova".
  *  1 Minuto: { mode: "oneminute", kills } -> record e classifica.
  *  Versus online: { mode: "versus", arena, rank, players: [{ pid, name, skin, kills, deaths, isMe }] }
  *  (players nell'ordine della classifica del server). Coop online: { mode: "coop", teamKills,
@@ -349,16 +350,6 @@ export default class StatsScene extends Phaser.Scene {
         { render: num("stats.team_wipes"), value: d.wipes ?? 0 },
         { render: (v) => `${t("web.revives_col")}: ${v ?? 0}`, value: d.revives ?? 0 },
       ];
-    } else if (d.mode === "parametric") {
-      r.newRecord = addParametricResult(d.score);
-      r.title = t("stats.game_over");
-      r.subtitle = t("menu.btn.literal");
-      r.rows = [
-        { render: num("stats.score"), value: d.score },
-        { render: (v) => t("stats.time", { v: formatDuration(v ?? 0) }), value: Math.floor(d.runTime) },
-      ];
-      r.ranking = { mode: MODE.PARAMETRIC, field: "coins", value: d.score };
-      this.submit(MODE.PARAMETRIC, { coins: d.score, seconds: Math.floor(d.runTime) });
     } else if (d.mode === "systems") {
       const done = d.solved >= d.total;
       const seconds = Math.floor(d.runTime);
@@ -373,10 +364,13 @@ export default class StatsScene extends Phaser.Scene {
         r.ranking = { mode: MODE.SYSTEMS, field: "seconds", value: seconds, dir: "ASCENDING" };
         this.submit(MODE.SYSTEMS, { seconds });
       }
-    } else if (d.mode === "mirror") {
-      // Specchio: vittoria (coriandoli e classifica per tempo) o sconfitta (niente festa, riprova)
+    } else if (d.mode === "mirror" || d.mode === "physics") {
+      // vittoria (coriandoli e classifica per tempo) o sconfitta (niente festa, riprova).
+      // practice: Fisica cominciata da una manche avanti (?round=), non vale per la classifica
+      const physics = d.mode === "physics";
+      const mode = physics ? MODE.PHYSICS : MODE.MIRROR;
       const seconds = Math.floor(d.seconds ?? 0);
-      r.subtitle = t("web.mirror");
+      r.subtitle = t(physics ? "web.physics" : "web.mirror");
       if (d.won) {
         r.title = t("web.mirror_win");
         r.titleTint = 0xffd700;
@@ -384,17 +378,19 @@ export default class StatsScene extends Phaser.Scene {
           { render: (v) => t("stats.time", { v: formatDuration(v ?? 0) }), value: seconds },
           { render: num("stats.equations"), value: d.solved },
         ];
-        r.ranking = { mode: MODE.MIRROR, field: "seconds", value: seconds, dir: "ASCENDING" };
-        this.submit(MODE.MIRROR, { seconds });
+        if (!d.practice) {
+          r.ranking = { mode, field: "seconds", value: seconds, dir: "ASCENDING" };
+          this.submit(mode, { seconds });
+        }
       } else {
         r.title = t("web.mirror_lose");
         r.titleTint = 0xff5a5a;
         r.noConfetti = true;
         r.rows = [
-          { render: (v) => t("web.mirror_phase_reached", { v: `${v ?? 0} / ${d.phases}` }), value: d.phase },
+          { render: (v) => t(physics ? "web.physics_round_reached" : "web.mirror_phase_reached", { v: `${v ?? 0} / ${d.phases}` }), value: d.phase },
           { render: num("stats.equations"), value: d.solved },
         ];
-        r.retry = "Mirror";
+        r.retry = physics ? "Physics" : "Mirror";
       }
     } else if (d.mode === "campaign_lost") {
       // storia, vite finite: sconfitta (niente festa, niente classifica), si riprova il mondo
