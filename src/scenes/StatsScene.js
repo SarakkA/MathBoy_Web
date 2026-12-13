@@ -336,9 +336,9 @@ export default class StatsScene extends Phaser.Scene {
       const me = getProfile().name;
       r.title = t("stats.arena_over");
       r.rows = (d.rank || []).map((p, i) => ({
-        // arena: kill e morti; versus: solo le morti, come il desktop
+        // arena: solo le equazioni risolte (kill); versus: solo le morti, come il desktop
         render: () => (p.kills !== null && p.kills !== undefined
-          ? `${i + 1}. ${p.name} - K ${p.kills}  D ${p.deaths}`
+          ? `${i + 1}. ${p.name} - ${t("web.solved_col")} ${p.kills}`
           : `${i + 1}. ${p.name} - ${p.deaths}`),
         value: null,
         tint: MEDALS[i] ?? (p.name === me ? 0xffff64 : 0xffffff),
@@ -446,20 +446,22 @@ export default class StatsScene extends Phaser.Scene {
 
   /** versus / arena / coop: chi ha vinto, titolo dal punto di vista di chi guarda, una
    *  colonna per giocatore (uccisioni e morti) o le statistiche di squadra in coop.
-   *  Versus: vince chi muore meno, a pari morti e' pareggio. Arena: la classifica del
-   *  server (kill, poi meno morti), a pari merito vincono tutti i primi. Coop: tutti. */
+   *  Versus: vince chi muore meno, a pari morti e' pareggio. Arena: conta solo quante
+   *  equazioni si sono risolte (le morti non si mostrano), a pari merito vincono tutti
+   *  i primi e la posizione e' la stessa. Coop: tutti. */
   buildMultiplayer(d, r) {
     const coop = d.mode === "coop";
     const arena = !coop && (d.arena || d.players.length > 2);
     const players = d.players.map((p, i) => ({ ...p, rank: i + 1 }));
+    if (arena) players.forEach((p) => { p.rank = 1 + players.filter((q) => q.kills > p.kills).length; });
     // versus: giocatore 1 a sinistra, giocatore 2 a destra (ordine della stanza)
     if (!coop && !arena) players.sort((a, b) => (a.pid ?? 99) - (b.pid ?? 99));
 
     if (coop) {
       players.forEach((p) => { p.winner = true; });
     } else if (arena) {
-      const top = d.players[0];
-      players.forEach((p) => { p.winner = p.kills === top.kills && p.deaths === top.deaths; });
+      const top = Math.max(...players.map((p) => p.kills));
+      players.forEach((p) => { p.winner = p.kills === top; });
     } else {
       const min = Math.min(...players.map((p) => p.deaths));
       const tie = players.filter((p) => p.deaths === min).length > 1;
@@ -499,6 +501,12 @@ export default class StatsScene extends Phaser.Scene {
         render: (v) => String(v ?? 0), value: value ?? 0, x: r.coopCols[i].x, y: MP_NUM_Y, group: i,
       }));
       this.submitCoop(d, r);
+    } else if (arena) {
+      // arena: una sola colonna per giocatore, le equazioni risolte
+      r.rows = players.map((p, i) => ({
+        render: (v) => String(v ?? 0), value: p.kills, x: p.x, y: MP_NUM_Y, group: i,
+        tint: p.winner ? 0xffd700 : 0xffffff,
+      }));
     } else {
       r.rows = players.flatMap((p, i) => [
         { render: (v) => String(v ?? 0), value: p.kills, x: p.x - MP_STAT_DX, y: MP_NUM_Y, group: i,
@@ -515,7 +523,8 @@ export default class StatsScene extends Phaser.Scene {
     this.mpLabels = [];
     if (!r.coop) {
       r.players.forEach((p, i) => {
-        for (const [dx, key] of [[-MP_STAT_DX, "web.kills_col"], [MP_STAT_DX, "web.deaths_col"]]) {
+        const cols = r.arena ? [[0, "web.solved_col"]] : [[-MP_STAT_DX, "web.kills_col"], [MP_STAT_DX, "web.deaths_col"]];
+        for (const [dx, key] of cols) {
           const label = this.add.bitmapText(p.x + dx, MP_LABEL_Y, "gold10", t(key)).setOrigin(0.5)
             .setTint(0xa0a0b8).setAlpha(0);
           this.mpLabels.push({ obj: label, start: ROW_START + i * ROW_GAP });

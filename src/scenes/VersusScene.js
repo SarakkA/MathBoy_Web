@@ -15,6 +15,8 @@ const BLINK_TIME = 3;
 const FIRE_BURN_TIME = 2;       // secondi nel fuoco prima di morire (fury.py)
 const BURN_TINT = 0xff7a3a;
 const BURN_BAR_W = 120;
+const EDGE_PAD = 12;            // px tra il bordo dello schermo e un'equazione fuori schermo (c'e' la freccia)
+const EDGE_ARROW = 6;           // lunghezza della freccia che punta al giocatore fuori schermo
 
 /** Versus online (multiplayer_state3.py): ognuno ha un'equazione sopra la testa e la
  *  risolve sparando all'avversario. Chi risolve l'equazione dell'altro fa una kill;
@@ -38,6 +40,12 @@ export default class VersusScene extends NetMatchScene {
     this.fireZone = null;         // furia dell'arena: il fuoco che stringe
     this.burning = new Set();     // pid di chi sta bruciando (lo dice il server)
     this.burnStart = 0;           // performance.now() di quando ha iniziato a bruciare il proprio player
+    // equazioni degli altri tenute sul bordo quando sono fuori schermo: si sistemano dopo che
+    // la camera ha seguito il player (followupdate), cosi' il bordo e' quello del frame disegnato
+    this.edgeArrows = this.add.graphics().setDepth(DEPTH.worldFx - 20);
+    const cam = this.cameras.main;
+    cam.on("followupdate", this.pinEquations, this);
+    this.events.once("shutdown", () => cam.off("followupdate", this.pinEquations, this));
     this.net.send("SEND_ME_EQ");
   }
 
@@ -55,6 +63,48 @@ export default class VersusScene extends NetMatchScene {
     }
     text.setValue(expr);
     if (pop) this.tweens.add({ targets: text, scale: { from: 1.35, to: 1 }, duration: 140 });
+  }
+
+  /** posto dell'equazione: sopra la testa del giocatore */
+  static eqPos(p, text) {
+    return { x: Math.round(p.sprite.x), y: Math.round(NetMatchScene.headY(p) - 2 - text.textH / 2) };
+  }
+
+  /** le equazioni degli altri non escono dallo schermo: restano sul bordo dalla parte in cui
+   *  sta il giocatore (con una freccia verso di lui), cosi' sulla mappa grande dell'arena si
+   *  sa sempre dove sono. Il blocco e' un semplice clamp nella vista: appena il giocatore
+   *  rientra l'equazione torna a seguirlo sopra la testa, senza scatti */
+  pinEquations() {
+    const v = this.cameras.main.worldView;
+    const g = this.edgeArrows.clear();
+    for (const [pid, text] of this.equations) {
+      if (pid === this.myId || !text.visible) continue;
+      const p = this.playerOf(pid);
+      if (!p) continue;
+      const { x, y } = VersusScene.eqPos(p, text);
+      const hw = text.textW / 2 + EDGE_PAD;
+      const hh = text.textH / 2 + EDGE_PAD;
+      const px = Phaser.Math.Clamp(x, v.x + hw, v.right - hw);
+      const py = Phaser.Math.Clamp(y, v.y + hh, v.bottom - hh);
+      text.setPosition(Math.round(px), Math.round(py));
+
+      // freccia sul bordo, verso il giocatore, solo se e' davvero fuori schermo
+      const cx = p.hitbox.centerX;
+      const cy = p.hitbox.centerY;
+      if (v.contains(cx, cy)) continue;
+      const dx = cx - px;
+      const dy = cy - py;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const tx = Phaser.Math.Clamp(cx, v.x + 2, v.right - 2);
+      const ty = Phaser.Math.Clamp(cy, v.y + 2, v.bottom - 2);
+      const bx = tx - ux * EDGE_ARROW;
+      const by = ty - uy * EDGE_ARROW;
+      const pts = [tx, ty, bx - uy * 4, by + ux * 4, bx + uy * 4, by - ux * 4];
+      g.fillStyle(0x3c1e0a, 0.8).fillTriangle(pts[0] + 1, pts[1] + 1, pts[2] + 1, pts[3] + 1, pts[4] + 1, pts[5] + 1)
+        .fillStyle(0xfff0a0, 0.9).fillTriangle(...pts);
+    }
   }
 
   // --- messaggi ---
@@ -282,11 +332,12 @@ export default class VersusScene extends NetMatchScene {
 
   updateMode(dt) {
     this.updateFury(dt);
-    // equazioni sopra la testa
+    // equazioni sopra la testa (quelle degli altri fuori schermo le blocca sul bordo pinEquations)
     for (const [pid, text] of this.equations) {
       const p = this.playerOf(pid);
       if (!p) { text.setVisible(false); continue; }
-      text.setVisible(true).setPosition(Math.round(p.sprite.x), Math.round(NetMatchScene.headY(p) - 2 - text.textH / 2));
+      const { x, y } = VersusScene.eqPos(p, text);
+      text.setVisible(true).setPosition(x, y);
     }
 
     for (const [cid, chest] of this.chests) {
