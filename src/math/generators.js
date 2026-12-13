@@ -1,10 +1,13 @@
 // Generazione delle formule dei nemici, per tipo e livello, con le stesse regole casuali
 // del gioco desktop:
 //   number    enemy_number.py   generate_equation   (mondi Z e Q)       -> Frac
-//   poly      enemy_poly.py     generate_equation   (mondi Z[x] e Q[x]) -> Linear
+//   poly      enemy_poly.py     generate_equation   (mondo Z[x])        -> Linear
+//             Q[x] (livelli 4-6) e' solo web, vedi qxPoly             -> Linear, Paren
 //   equation  enemy_equation2.py generate_equation  (mondo Eqz)          -> Equation
 import Frac from "./fraction.js";
 import { Linear, Equation } from "./linear.js";
+import { Paren } from "./paren.js";
+import { requiredShots } from "./bulletCost.js";
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const between = (a, b) => a + Math.floor(Math.random() * (b - a + 1)); // a..b inclusi
@@ -16,8 +19,10 @@ const coeffSymmetric = (a, b) => [...range(-b, -a), ...range(a + 1, b + 1)];
 // secondi tra la soluzione e la sparizione del nemico
 const SOLVE_DELAY = { number: 1, poly: 2, equation: 2 };
 
-/** { expr, solveDelay } per una stanza (config/worlds.js: room.enemy) */
-export function generateEnemy({ kind, level }) {
+/** { expr, solveDelay } per una stanza (config/worlds.js: room.enemy).
+ *  paren (solo equazioni, solo web): probabilita' di un'equazione con le parentesi */
+export function generateEnemy({ kind, level, paren = 0 }) {
+  if (kind === "equation" && Math.random() < paren) return { expr: parenEquation(), solveDelay: SOLVE_DELAY.equation };
   const make = { number: numberLevel, poly: polyLevel, equation: equationLevel }[kind];
   return { expr: make(level), solveDelay: SOLVE_DELAY[kind] };
 }
@@ -47,7 +52,7 @@ function numberLevel(level) {
   }
 }
 
-// --- polinomi di primo grado: mondi Z[x] (livelli 1-3) e Q[x] (livelli 4-6) (enemy_poly.py) ---
+// --- polinomi di primo grado: mondi Z[x] (livelli 1-3, enemy_poly.py) e Q[x] (livelli 4-6) ---
 
 const xPlus = (b) => new Linear(1, b);
 const randomXPlusA = () => xPlus(between(1, 9) * pick([1, -1]));
@@ -62,25 +67,61 @@ function polyLevel(level) {
     case 3: // 50% x ± a, altrimenti a·x + b
       if (Math.random() < 0.5) return randomXPlusA();
       return new Linear(pick([2, 3, 4, 5, 6, 8, 9, 10, 12]), pick(coeffSymmetric(3, 10)));
-    case 4: { // x/a oppure x ± 1/a
-      const a = pick([2, 3, 4, 5, 6, 8, 9, 10]);
-      if (Math.random() < 0.5) return new Linear(new Frac(1, a), 0);
-      return xPlus(new Frac(pick([1, -1]), a));
-    }
+    case 4:
     case 5:
-    case 6: {
-      const a = pick([2, 3, 5, 6]);
-      const a2 = pick([2, 3, 4, 5, 6, 8, 9, 10]);
-      const b = pick([1, 2, 3, 4, 5]);
-      const c = pick(coeffSymmetric(3, 9));
-      if (Math.random() < 0.5) {
-        // (b/a)·x + c   (livello 6: + c/a2)
-        return new Linear(new Frac(b, a), level === 5 ? new Frac(c) : new Frac(c, a2));
-      }
-      return new Linear(a2, new Frac(c, a)); // a2·x + c/a
-    }
+    case 6:
+      return qxPoly(QX_LEVELS[level]);
     default: return Linear.x().add(42);
   }
+}
+
+// --- Q[x], solo web: le formule non sono piu' quelle del desktop. Ogni stanza ha una
+// finestra di colpi minimi (coi proiettili del mondo, 1 2 3 5): si estrae una famiglia, si
+// genera e si riprova finche' i colpi non ci stanno. Cosi' niente x + 1/8 (7 colpi) nella
+// prima stanza. Arrivano anche le parentesi (src/math/paren.js): 2(x + 1), (x - 3)/2 ...
+// tests/qx.mjs controlla le finestre con una ricerca in ampiezza.
+
+export const QX_VALUES = [1, 2, 3, 5];
+
+const signed = (list) => pick(list) * pick([1, -1]);
+const QX_FAMILIES = {
+  xOver: () => new Linear(new Frac(1, pick([2, 3, 4, 5, 6, 9, 10])), 0),              // x/a
+  xPlusInverse: () => xPlus(new Frac(pick([1, -1]), pick([2, 3, 5]))),                // x ± 1/a
+  fracX: () => new Linear(new Frac(pick([1, 2, 3, 4, 5]), pick([2, 3, 5, 6])), signed([1, 2, 3, 4, 5, 6])), // (b/a)x + c
+  intXFrac: () => new Linear(pick([2, 3, 4, 5, 6]), new Frac(signed([1, 2, 3, 5, 7]), pick([2, 3, 5]))),   // a·x + c/b
+  fracXFrac: () => new Linear(new Frac(pick([1, 2, 3, 4, 5]), pick([2, 3, 5])), new Frac(signed([1, 2, 4, 5, 7]), pick([2, 3, 4, 6]))),
+  // parentesi: a(x ± c) e (x ± c)/a, poi con un numero fuori, poi con (b/a) davanti
+  paren: () => Paren.make(pick([2, 3, 5]), signed([1, 2, 3, 4, 5])),
+  parenOver: () => Paren.make(new Frac(1, pick([2, 3, 5])), signed([1, 2, 3, 4, 5])),
+  parenBig: () => Paren.make(pick([2, 3, 4, 5, 6, 10]), signed([1, 2, 3, 4, 5, 6])),
+  parenOverBig: () => Paren.make(new Frac(1, pick([2, 3, 4, 5, 6])), signed([1, 2, 3, 4, 5, 6])),
+  parenPlus: () => Paren.make(pick([2, 3, 4, 5]), signed([1, 2, 3, 4, 5]), signed([1, 2, 3, 4, 5, 6])),
+  parenOverPlus: () => Paren.make(new Frac(1, pick([2, 3, 4, 5])), signed([1, 2, 3, 4, 5]), signed([1, 2, 3, 4, 5])),
+  parenFrac: () => Paren.make(new Frac(pick([2, 3, 4, 5]), pick([2, 3, 5])), signed([1, 2, 3, 4, 5]), pick([0, 0, signed([1, 2, 3, 4])])),
+};
+
+/** stanze di Q[x]: colpi minimi ammessi e famiglie con il loro peso */
+export const QX_LEVELS = {
+  4: { shots: [1, 3], families: { xOver: 3, xPlusInverse: 2, paren: 3, parenOver: 2 } },
+  5: { shots: [2, 4], families: { fracX: 3, intXFrac: 3, parenBig: 1, parenOverBig: 1, parenPlus: 1, parenOverPlus: 1 } },
+  6: { shots: [3, 5], families: { fracX: 1, intXFrac: 2, fracXFrac: 2, parenPlus: 2, parenOverPlus: 2, parenFrac: 2 } },
+};
+
+function pickWeighted(weights) {
+  const entries = Object.entries(weights);
+  let r = Math.random() * entries.reduce((s, [, w]) => s + w, 0);
+  for (const [key, w] of entries) if ((r -= w) < 0) return key;
+  return entries[entries.length - 1][0];
+}
+
+function qxPoly({ shots: [lo, hi], families }) {
+  let expr;
+  for (let i = 0; i < 100; i++) {
+    expr = QX_FAMILIES[pickWeighted(families)]();
+    const k = requiredShots(expr, QX_VALUES);
+    if (k >= lo && k <= hi) return expr;
+  }
+  return expr;
 }
 
 // --- equazioni di primo grado: mondo Eqz (enemy_equation2.py) ---
@@ -103,6 +144,18 @@ function equationLevel(level) {
     }
     default: return new Equation(Linear.x(), 0);
   }
+}
+
+/** Eqz stanza 3, solo web: equazioni con le parentesi e soluzione intera.
+ *    k(x ± c) = k·r   prima ÷k (le parentesi spariscono), poi ∓c: 2(x + 1) = 6
+ *    (x ± c)/k = r    prima ×k, poi ∓c:                           (x - 3)/2 = 4 */
+export function parenEquation() {
+  const c = pick(coeffSymmetric(0, 6));
+  if (Math.random() < 0.5) {
+    const k = pick([2, 3, 4, 5]);
+    return new Equation(Paren.make(k, c), k * pick(range(-5, 6)));
+  }
+  return new Equation(Paren.make(new Frac(1, pick([2, 3, 5])), c), pick(range(-6, 7)));
 }
 
 // --- Specchio (modalita' solo web): equazioni adatte ai proiettili della fase ---
@@ -195,25 +248,49 @@ export function survivorEquation(level, values) {
 
 // --- boss del mondo Eqz (stanza 4): x da tutte e due le parti, e i numeri che sputa ---
 
+/** colpi minimi del boss (proiettili 1 2 3 5 e x). Sono i colpi di chi divide appena puo':
+ *  chi toglie il termine noto a colpi di 5 e poi divide ne spara anche il doppio */
+export const BOSS_SHOTS = [7, 14];
+
 /** a1·x + b1 = a2·x + b2 con la x da entrambe le parti. Portando la x da una parte resta
- *  (a1 - a2)·x, con a1 - a2 in {2, 3, 4, 5, 6, 10}: si divide con i proiettili 2, 3 e 5.
- *  La x da spostare (a2) e' piccola, da 1 a 3 colpi del proiettile "x"; la soluzione e' intera. */
+ *  (a1 - a2)·x, con a1 - a2 da 50 in su ma fatto solo di 2, 3 e 5 (60 = 2·2·3·5, 125 = 5·5·5...):
+ *  si divide con i proiettili. La x da spostare (a2) e' piccola, da 1 a 3 colpi del
+ *  proiettile "x"; la soluzione e' intera.
+ *  Solo web: numeri grandi (b1 da 40 a 99: la x resta a sinistra, ed e' lui da togliere),
+ *  tra BOSS_SHOTS[0] e BOSS_SHOTS[1] colpi minimi. */
+export const BOSS_COEFFS = [50, 54, 60, 72, 75, 80, 90, 100, 120, 125, 150];
+
 export function bossEquation() {
-  for (;;) {
-    const A = pick([2, 3, 4, 5, 6, 10]);
+  let eq = null;
+  for (let i = 0; i < 500; i++) {
+    const A = pick(BOSS_COEFFS);
     const a2 = pick([-3, -2, -1, 1, 2, 3]);
-    const a1 = A + a2;
-    if (a1 === 0) continue;                       // a sinistra deve restare una x
-    const sol = pick(coeffSymmetric(0, 5));       // soluzione da -5 a 5, mai 0
-    const b1 = pick(coeffSymmetric(0, 12));
+    const a1 = A + a2;                            // da 47 a 153
+    const sol = pick(coeffSymmetric(1, 5));       // soluzione da -5 a 5, mai 0 o ±1
+    const b1 = pick(coeffSymmetric(39, 99));
     const b2 = A * sol + b1;                      // a1·sol + b1 = a2·sol + b2
-    if (b2 === 0 || Math.abs(b2) > 25) continue;
-    return new Equation(new Linear(a1, b1), new Linear(a2, b2));
+    if (Math.abs(b2) < 20 || Math.abs(b2) > 799) continue;
+    eq = new Equation(new Linear(a1, b1), new Linear(a2, b2));
+    const k = requiredShots(eq, QX_VALUES);
+    if (k >= BOSS_SHOTS[0] && k <= BOSS_SHOTS[1]) return eq;
   }
+  return eq;
 }
 
-/** numero sputato dal boss: piu' avanti nelle ondate, numeri piu' grandi */
-export function bossMinion(wave) {
-  const pool = wave < 2 ? [1, 2, 3, 4, 5] : wave < 5 ? [1, 2, 3, 4, 5, 6, 10] : [2, 3, 4, 5, 6, 7, 10, 12, 15];
-  return new Frac(pick(pool) * pick([1, -1]));
+/** Numeri sputati dal boss: ogni ondata ha un tema e si risolve tutta con lo stesso
+ *  proiettile, senza cambiarlo di continuo. A giro:
+ *    uguali    tutti lo stesso numero         3 3 3 3
+ *    opposti   lo stesso numero, ± a caso     3 -3 -3 3
+ *    multipli  multipli di quel numero        3 6 9 6 (dalla seconda volta anche negativi)
+ *  Il numero (2, 3 o 5) cambia ogni tre ondate. Ritorna la funzione che da' il prossimo. */
+export const BOSS_WAVES = ["same", "opposite", "multiples"];
+
+export function bossWave(wave) {
+  const kind = BOSS_WAVES[wave % BOSS_WAVES.length];
+  const round = Math.floor(wave / BOSS_WAVES.length);
+  const v = [2, 3, 5][round % 3] * (kind === "same" ? pick([1, -1]) : 1);
+  if (kind === "same") return () => new Frac(v);
+  if (kind === "opposite") return () => new Frac(v * pick([1, -1]));
+  const signs = round === 0 ? [1] : [1, -1];
+  return () => new Frac(v * pick([1, 2, 3]) * pick(signs));
 }

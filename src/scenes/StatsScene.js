@@ -285,9 +285,9 @@ export default class StatsScene extends Phaser.Scene {
     this.fireworks.explode(36, x, y);
   }
 
-  /** atterraggio del titolo: lampo, tre ondate di coriandoli, pioggia e fuochi continui */
+  /** atterraggio del titolo: ondate di coriandoli, pioggia e fuochi continui (niente lampo
+   *  a tutto schermo: bastano i coriandoli) */
   startGrand(loud) {
-    this.cameras.main.flash(400, 255, 215, 0);
     if (loud) this.cameras.main.shake(250, 0.01);
     for (const delay of [350, 700]) {
       this.time.delayedCall(delay, () => {

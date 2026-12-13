@@ -7,8 +7,8 @@ Non c'è nessun build step e nessuna dipendenza da installare: sono moduli JavaS
 - intro con nome e scelta tra i tre personaggi, poi il menu principale;
 - tutti e cinque i mondi della storia, 3 stanze ciascuno:
   - Z e Q: numeri interi e frazioni, carica per × e ÷;
-  - Z[x] e Q[x]: polinomi di primo grado da portare a "x";
-  - Eqz: equazioni di primo grado da portare a "x = numero", più una quarta stanza col **BOSS**: il baule dà il proiettile "x" (sposta le x da un lato all'altro dell'uguale), poi sbuca un'equazione con la x da tutte e due le parti che sputa numeri a ondate (anello, ventaglio mirato, spirale);
+  - Z[x] e Q[x]: polinomi di primo grado da portare a "x". Q[x] è diverso dal desktop: ogni stanza ha una finestra di colpi minimi (1–3, 2–4, 3–5) e arrivano i polinomi con le **parentesi**, `2(x + 1)` o `(x - 3)/2`: il colpo resta fuori dalle parentesi, che si sciolgono solo dividendo (o moltiplicando) per il coefficiente giusto. Nelle stanze 1 e 2 le staccionate hanno dei varchi (`tools/make_gap_maps.py`);
+  - Eqz: equazioni di primo grado da portare a "x = numero" (nella stanza 3, solo web, una su tre con le parentesi: `2(x + 1) = 6`), più una quarta stanza col **BOSS**: il baule dà il proiettile "x" (sposta le x da un lato all'altro dell'uguale), poi sbuca un'equazione con la x da tutte e due le parti e numeri grandi, che sputa numeri a ondate (anello, ventaglio mirato, spirale). Ogni ondata ha un tema e si risolve con un proiettile solo: tutti uguali, poi lo stesso numero con ±, poi i suoi multipli. Nelle stanze 2 e 3 i muri hanno dei varchi (`tools/make_gap_maps.py`);
 - baule e dialoghi, armi che si sbloccano, monete, vite, statistiche e sblocco del mondo successivo;
 - modalità **Survivor**: ondate infinite, boss-equazione con minion, carte potenziamento a ogni livello, pozioni ghiaccio / elettrico / fuoco;
 - modalità **Fisica** (solo web, al posto del Parametrico del desktop): le formule più famose cadono dall'alto e si gira ognuna fino a isolare la lettera gialla (la formula inversa). Sette manche per argomento, ognuna con le sue lettere come proiettili; risolte 4 formule si passa alla successiva. Si perde una vita se una formula tocca la striscia rossa; in classifica (per tempo) solo chi completa tutte le manche. `?round=5` nell'indirizzo parte dalla quinta manche (non vale per la classifica). Manche e formule stanno in `src/config/physics.js`: aggiungerne una è una riga;
@@ -189,6 +189,8 @@ Il gioco desktop usa sympy per la matematica e LaTeX (matplotlib) per disegnare 
    - `toTokens()` restituisce i pezzi da impaginare.
 2. **Pezzi** (`tokens.js`): testo, frazione, segno, operatore. Seguono le convenzioni del LaTeX di sympy: `\frac{3x}{2}` con la x nel numeratore, il meno davanti alla frazione, il termine noto dopo la x.
 3. **Disegno** (`ui/mathText.js`): mette i pezzi su una riga, tutti sullo stesso asse orizzontale. Le frazioni hanno cifre più piccole, impilate attorno a una barra di 1 px. Per allineare l'inchiostro delle cifre senza spazi vuoti usa `assets/fonts/metrics.json`, misurato dallo script di export.
+
+**Parentesi** (`paren.js`, mondo Q[x]): k·(x + c) + d. + e − cambiano solo d, × e ÷ cambiano k e d; quando k torna 1 diventa un `Linear`. Come funzione è sempre k·x + (k·c + d), quindi i colpi minimi sono quelli del polinomio espanso. `tests/qx.mjs` controlla i colpi e le finestre di ogni stanza.
 
 **Fisica** (`physics.js`): si divide solo per lettere e numeri, mai per una somma, quindi ogni lato è sempre una somma di monomi con esponenti anche negativi (F/S = F·S⁻¹). I conti sono esatti e ogni colpo si annulla col suo inverso; la frazione si ricompone solo per disegnarla.
 

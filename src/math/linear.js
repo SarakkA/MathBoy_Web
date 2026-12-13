@@ -56,10 +56,13 @@ export class Linear {
   toTokens() { return linearTokens(this); }
 }
 
+/** lato di un'equazione: un polinomio (Linear, o Paren che si comporta allo stesso modo) o un numero */
+const side = (v) => (v && typeof v.apply === "function" && "a" in v ? v : new Linear(0, v));
+
 export class Equation {
   constructor(lhs, rhs) {
-    this.lhs = lhs instanceof Linear ? lhs : new Linear(0, lhs);
-    this.rhs = rhs instanceof Linear ? rhs : new Linear(0, rhs);
+    this.lhs = side(lhs);
+    this.rhs = side(rhs);
   }
 
   /** soluzione dell'equazione (se a sinistra e a destra la x non si annulla) */

@@ -58,8 +58,9 @@ export function linearTokens(lin) {
   return out;
 }
 
+/** ogni lato si impagina da se': puo' essere un Linear o una parentesi (paren.js) */
 export function equationTokens(eq) {
-  return [...linearTokens(eq.lhs), { t: "op", s: "=" }, ...linearTokens(eq.rhs)];
+  return [...eq.lhs.toTokens(), { t: "op", s: "=" }, ...eq.rhs.toTokens()];
 }
 
 /** a·x + b·y + d·z + c (sistemi, src/math/systemXY.js): x, y, z, poi il numero */

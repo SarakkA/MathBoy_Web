@@ -143,7 +143,7 @@ export default class MenuScene extends Phaser.Scene {
     if (this.justUnlocked) {
       this.showError(t("web.all_unlocked"));
       this.error.setTint(0xffd700);
-      this.cameras.main.flash(300, 255, 215, 0);
+      this.unlockGlow();
     }
     this.input.keyboard.on("keydown", () => { this.isTouch = false; });
     this.input.on("pointerdown", (p) => this.onPointer(p));
@@ -197,6 +197,20 @@ export default class MenuScene extends Phaser.Scene {
   showError(text) {
     this.error.setText(text).setTint(0xff4040);
     this.errorTimer = 2;
+  }
+
+  /** tutto sbloccato: al posto del lampo a tutto schermo, un alone dorato dietro il titolo
+   *  che si allarga e svanisce, e il messaggio che fa un piccolo salto */
+  unlockGlow() {
+    const b = this.bg.title.getBounds();
+    const glow = this.add.ellipse(b.centerX, b.centerY, b.width + 24, b.height + 12, 0xffd700, 0.35).setScale(0.6);
+    // sfondo e titolo hanno tutti profondita' 0: l'alone va sopra la mappa, sotto l'ombra del titolo
+    this.children.moveTo(glow, this.children.getIndex(this.bg.titleShadow));
+    this.tweens.add({
+      targets: glow, scale: 1.15, alpha: 0, duration: 700, ease: "Quad.Out",
+      onComplete: () => glow.destroy(),
+    });
+    this.tweens.add({ targets: this.error, scale: { from: 1.4, to: 1 }, duration: 300, ease: "Back.Out" });
   }
 
   /** il titolo che ondeggia, con un po' di margine per il dito */

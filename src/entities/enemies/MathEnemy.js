@@ -3,8 +3,9 @@ import { overlaps } from "../../core/utils.js";
 import MathText from "../../ui/mathText.js";
 import Frac from "../../math/fraction.js";
 import { Linear, Equation } from "../../math/linear.js";
+import { Paren } from "../../math/paren.js";
 
-/** Nemico-formula: un numero (Frac), un polinomio (Linear) o un'equazione (Equation).
+/** Nemico-formula: un numero (Frac), un polinomio (Linear, Paren) o un'equazione (Equation).
  *  Ogni proiettile trasforma la formula con expr.apply(op, valore); il nemico e' risolto
  *  quando expr.isSolved() (enemy_number.py, enemy_poly.py, enemy_equation2.py).
  *  Il desktop disegna la formula in LaTeX con matplotlib; qui la impagina MathText.
@@ -120,6 +121,7 @@ export default class MathEnemy {
     const e = this.expr;
     if (e instanceof Frac) offset = e;
     else if (e instanceof Linear) offset = e.b;
+    else if (e instanceof Paren) offset = e.d; // il numero fuori dalle parentesi
     else if (e instanceof Equation) offset = (e.lhs.a.isZero() ? e.rhs : e.lhs).b;
     if (!offset || offset.isZero()) return null;
     return offset.sign() > 0 ? Op.SUB : Op.ADD;

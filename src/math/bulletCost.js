@@ -12,6 +12,7 @@
 // tests/bulletCost.mjs lo confronta con il Python.
 import Frac from "./fraction.js";
 import { Linear, Equation } from "./linear.js";
+import { Paren } from "./paren.js";
 
 const FALLBACK_VALUES = [1, 2, 3, 5]; // loadout pieno della storia (bauli inclusi)
 
@@ -216,15 +217,18 @@ export function numberCost(value, values) {
 export function requiredShots(expr, values) {
   if (expr instanceof Frac) return numberCost(expr, values);
   if (expr instanceof Linear) return linearCost(expr.a, expr.b, values);
+  // parentesi (Q[x] web): i colpi la trasformano come il polinomio espanso
+  if (expr instanceof Paren) return requiredShots(expr.expanded(), values);
   if (expr instanceof Equation) {
     const { lhs, rhs } = expr;
     if (!lhs.a.isZero() && !rhs.a.isZero() && lhs.a.isInteger() && rhs.a.isInteger()) {
-      // x da tutte e due le parti (boss): un colpo ±x per ogni x da portare via, poi si
-      // risolve a·x + b = 0. Coi proiettili positivi il segno di (sinistra - destra) non
-      // cambia mai: la x resta dove il coefficiente e' maggiore, si toglie dall'altro lato
+      // x da tutte e due le parti (boss): un colpo ±x per ogni x da portare via. Coi
+      // proiettili positivi il segno di (sinistra - destra) non cambia mai: la x resta dove
+      // il coefficiente e' maggiore, si toglie dall'altro lato. Poi quel lato, (a1 - a2)·x + b,
+      // va portato a x: conta il SUO termine noto, perche' ogni colpo va su tutti e due i lati
       const diff = lhs.a.sub(rhs.a);
-      const moves = Math.abs((diff.sign() > 0 ? rhs : lhs).a.num);
-      return moves + linearCost(lhs.a.sub(rhs.a), lhs.b.sub(rhs.b), values);
+      const [xSide, other] = diff.sign() > 0 ? [lhs, rhs] : [rhs, lhs];
+      return Math.abs(other.a.num) + linearCost(diff.abs(), xSide.b, values);
     }
     const side = lhs.a.isZero() ? rhs : lhs; // il lato con la x
     return linearCost(side.a, side.b, values);

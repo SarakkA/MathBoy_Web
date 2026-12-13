@@ -9,7 +9,8 @@
 // doorNeedsChest: la porta si apre solo dopo aver aperto il baule (mondi Z e Q, level_Z.py)
 // scene:          scena della stanza, se non e' la solita "Level" (es. "Boss")
 // enemy:          tipo e livello dei nemici, per generateEnemy (src/math/generators.js):
-//                 "number" (Z, Q), "poly" (Z[x], Q[x]), "equation" (Eqz)
+//                 "number" (Z, Q), "poly" (Z[x], Q[x]), "equation" (Eqz);
+//                 paren: probabilita' di un'equazione con le parentesi
 // chest.effect:   { unlock: "add" | "sub" | "mul" | "div" } oppure { ammo: <numero o "x"> }
 // chest.icon:     indice in WEAPON_ICONS (src/ui/weaponIcon.js)
 // chest.mouse:    animazione del mouse nel dialogo: "left" | "right" | "wheel"
@@ -88,6 +89,8 @@ export const WORLDS = {
     start: { values: [1, 2, 3, 5], ...ALL_WEAPONS },
     unlocks: "EQ",
     doorNeedsChest: false,
+    // solo web: mappe con i varchi (tools/make_gap_maps.py), formule con le parentesi
+    // e colpi per stanza (generators.js, QX_LEVELS)
     rooms: [
       { map: "QX_1", enemy: { kind: "poly", level: 4 } },
       { map: "QX_2", enemy: { kind: "poly", level: 5 } },
@@ -102,8 +105,10 @@ export const WORLDS = {
     doorNeedsChest: false,
     rooms: [
       { map: "EQ_1", enemy: { kind: "equation", level: 1 } },
+      // EQ_2 ed EQ_3: varchi nei muri, solo web (tools/make_gap_maps.py)
       { map: "EQ_2", enemy: { kind: "equation", level: 2 } },
-      { map: "EQ_3", enemy: { kind: "equation", level: 3 } },
+      // solo web: un'equazione su tre con le parentesi, 2(x + 1) = 6 (generators.js, parenEquation)
+      { map: "EQ_3", enemy: { kind: "equation", level: 3, paren: 0.35 } },
       {
         // BOSS (scenes/BossScene.js): niente nemici, il baule da' il proiettile "x",
         // poi sbuca un'equazione con la x da tutte e due le parti

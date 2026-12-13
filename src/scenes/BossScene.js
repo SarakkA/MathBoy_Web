@@ -2,7 +2,7 @@ import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H, DEPTH } from "../config/settin
 import { overlaps, shadowText } from "../core/utils.js";
 import { t } from "../core/i18n.js";
 import { applyChestEffect } from "../core/run.js";
-import { bossEquation, bossMinion } from "../math/generators.js";
+import { bossEquation, bossWave } from "../math/generators.js";
 import MathEnemy from "../entities/enemies/MathEnemy.js";
 import Coin from "../entities/Coin.js";
 import { floatingReward } from "../ui/floatingReward.js";
@@ -13,10 +13,12 @@ const SWAY_X = 110;
 const SWAY_Y = 26;
 const SWAY_SPEED = 0.45;     // rad/s
 
-// ondate
+// ondate: la pausa conta solo quando in campo ne restano al massimo QUIET_MINIONS, cosi'
+// c'e' tempo di risolvere un'ondata prima che arrivi la successiva
 const FIRST_WAVE = 1.2;      // s dopo la comparsa
-const WAVE_PAUSE = 3.4;      // s tra un'ondata e l'altra all'inizio...
-const WAVE_PAUSE_MIN = 2.3;  // ...e al massimo della difficolta'
+const WAVE_PAUSE = 5.5;      // s tra un'ondata e l'altra all'inizio...
+const WAVE_PAUSE_MIN = 4.5;  // ...e al massimo della difficolta'
+const QUIET_MINIONS = 3;
 const CHARGE_TIME = 0.8;     // s di avviso prima di sputare
 const MAX_MINIONS = 12;
 const PATTERNS = ["ring", "fan", "spiral"];
@@ -29,7 +31,8 @@ const REWARD_COINS = 6;
 /** Stanza 4 del mondo Eqz: il BOSS.
  *  calm:   stanza vuota, il player va al baule e trova il proiettile "x";
  *  emerge: chiuso il dialogo la terra trema e sbuca l'equazione con la x da tutte e due le parti;
- *  fight:  il boss si muove a otto e sputa numeri a ondate (anello, ventaglio mirato, spirale);
+ *  fight:  il boss si muove a otto e sputa numeri a ondate (anello, ventaglio mirato, spirale),
+ *          ognuna a tema: tutti uguali, opposti, multipli (generators.js, bossWave);
  *  won:    risolta l'equazione i numeri esplodono, piovono monete e si apre la porta. */
 export default class BossScene extends LevelScene {
   constructor() {
@@ -112,14 +115,21 @@ export default class BossScene extends LevelScene {
     const b = this.boss;
     if (!b || b.solved) return;
     if (this.spiral) { this.updateSpiral(dt); return; }
-    this.waveTimer += dt;
     const pause = Math.max(WAVE_PAUSE_MIN, WAVE_PAUSE - this.wave * 0.12);
+    // troppi numeri ancora vivi: la pausa resta ferma (riparte da dove era)
+    if (this.minions.length > QUIET_MINIONS) {
+      this.spitting = false;
+      return;
+    }
+    this.waveTimer += dt;
     // avviso: l'alone diventa rosso acceso e il boss trema
     this.spitting = this.waveTimer >= pause - CHARGE_TIME;
     if (this.waveTimer < pause) return;
     if (this.minions.length >= MAX_MINIONS) { this.waveTimer = pause - 0.5; return; }
     this.waveTimer = 0;
     this.spitting = false;
+    // tema dell'ondata (tutti uguali, opposti, multipli): vale anche per la spirale, che sputa piano
+    this.nextMinion = bossWave(this.wave);
     const pattern = PATTERNS[this.wave % PATTERNS.length];
     if (pattern === "ring") this.ring();
     else if (pattern === "fan") this.fan();
@@ -159,7 +169,7 @@ export default class BossScene extends LevelScene {
     const b = this.boss;
     const x = b.x + Math.cos(angle) * 14;
     const y = b.y + Math.sin(angle) * 10;
-    const m = new MathEnemy(this, x, y, bossMinion(this.wave), 1, { isMinion: true });
+    const m = new MathEnemy(this, x, y, this.nextMinion(), 1, { isMinion: true });
     m.vx = Math.cos(angle) * speed;
     m.vy = Math.sin(angle) * speed;
     m.flight = FLIGHT_TIME;
