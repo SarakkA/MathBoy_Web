@@ -3,7 +3,9 @@ import { t } from "../core/i18n.js";
 import { shadowText } from "../core/utils.js";
 import { newTrainingRun } from "../core/run.js";
 import { getProfile } from "../core/profile.js";
-import { generateEnemy } from "../math/generators.js";
+import {
+  trainingNumber, trainingEquation, TRAINING_NUMBER_TIERS, TRAINING_EQUATION_TIERS,
+} from "../math/generators.js";
 import { generateSystem } from "../math/systemXY.js";
 import MathEnemy from "../entities/enemies/MathEnemy.js";
 import SystemEnemy from "../entities/enemies/SystemEnemy.js";
@@ -22,8 +24,8 @@ const ZONES = {
   sys2: { label: "web.training_sys2", values: [...NUMBERS, "x", "y"], ring: 0x4fa3ff },
   sys3: { label: "web.training_sys3", values: [...NUMBERS, "x", "y", "z"], ring: 0xffd23f },
 };
-const NUMBER_LEVELS = [2, 3, 4, 5];   // generators.js numberLevel: interi, poi frazioni e numeri grandi
-const EQUATION_LEVELS = [1, 2, 3];
+// numeri ed equazioni: ogni postazione ha una difficolta' fissa (generators.js trainingNumber,
+// trainingEquation), mescolate a ogni ingresso: facili, medi e frazioni ci sono subito
 const SYS2_LEVELS = [1, 2, 3];        // systemXY.js LEVELS: 2x2
 const SYS3_LEVELS = [4, 5];           // 3x3
 const RESPAWN_MS = 900;               // un nemico risolto torna (nuovo) dopo questo tempo
@@ -59,6 +61,8 @@ export default class TrainingScene extends BaseLevelScene {
     this.createCommon(L, { hud: { coins: false } });
 
     this.systems = [];
+    this.assignTiers(L.spawns.num, TRAINING_NUMBER_TIERS);
+    this.assignTiers(L.spawns.eq, TRAINING_EQUATION_TIERS);
     for (const p of L.spawns.num) this.spawnMath("num", p);
     for (const p of L.spawns.eq) this.spawnMath("eq", p);
     for (const p of L.spawns.sys2) this.spawnSystem("sys2", p);
@@ -75,11 +79,17 @@ export default class TrainingScene extends BaseLevelScene {
 
   // --- nemici ---
 
+  /** una difficolta' per postazione, in ordine casuale (se le postazioni sono piu' delle
+   *  difficolta', si ricomincia dalla lista); il nemico che torna ha la stessa */
+  assignTiers(homes, tiers) {
+    const order = Phaser.Utils.Array.Shuffle([...tiers]);
+    homes.forEach((home, i) => { home.tier = order[i % order.length]; });
+  }
+
   spawnMath(kind, home) {
-    const enemy = kind === "num"
-      ? generateEnemy({ kind: "number", level: Phaser.Utils.Array.GetRandom(NUMBER_LEVELS) })
-      : generateEnemy({ kind: "equation", level: Phaser.Utils.Array.GetRandom(EQUATION_LEVELS) });
-    const e = new MathEnemy(this, home.x, home.y, enemy.expr, enemy.solveDelay);
+    const e = kind === "num"
+      ? new MathEnemy(this, home.x, home.y, trainingNumber(home.tier), 1)
+      : new MathEnemy(this, home.x, home.y, trainingEquation(home.tier), 2);
     e.home = home;
     e.kind = kind;
     this.tweens.add({ targets: e.text, alpha: { from: 0, to: 1 }, duration: 300 });

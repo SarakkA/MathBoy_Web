@@ -158,6 +158,79 @@ export function parenEquation() {
   return new Equation(Paren.make(new Frac(1, pick([2, 3, 5])), c), pick(range(-6, 7)));
 }
 
+// --- Allenamento (modalita' solo web): ogni postazione ha la sua difficolta', cosi' appena
+// si entra in una zona ci sono gia' nemici facili, medi e con le frazioni. Proiettili 1 2 3 5.
+
+/** difficolta' delle postazioni dei numeri (una per postazione, l'ultima "mix" pesca a caso) */
+export const TRAINING_NUMBER_TIERS = ["int", "smallFrac", "big", "frac", "mix"];
+
+export function trainingNumber(tier) {
+  switch (tier) {
+    case "int":                                   // ±1..10
+      return new Frac(pick(coeffSymmetric(0, 10)));
+    case "smallFrac": {                           // ±1/2, ±5/3, ±4/5 ...
+      const d = pick([2, 3, 5]);
+      let n;
+      do n = between(1, 2 * d - 1); while (n % d === 0);
+      return new Frac(n * pick([1, -1]), d);
+    }
+    case "big":                                   // ±10..20, a volte ±50, ±81, ±120 ...
+      if (Math.random() < 0.35) return new Frac(pick(LEVEL_6_VALUES));
+      return new Frac(pick(coeffSymmetric(9, 20)));
+    case "frac":                                  // ±7/6, ±11/9, ±5/4 ...
+      return level5Fraction().mul(pick([1, -1]));
+    default:
+      return trainingNumber(pick(TRAINING_NUMBER_TIERS.slice(0, -1)));
+  }
+}
+
+/** difficolta' delle postazioni delle equazioni: una facile, una con le parentesi, una con le frazioni */
+export const TRAINING_EQUATION_TIERS = ["easy", "paren", "frac"];
+
+const TRAINING_FRAC_SHOTS = [2, 4]; // colpi minimi delle equazioni con le frazioni
+const TRAINING_FRAC_FAMILIES = {
+  // x/a + b = 0
+  xOverPlus: () => new Equation(new Linear(new Frac(1, pick([2, 3, 5])), signed([1, 2, 3, 4, 5, 6])), 0),
+  // x ± p/q = 0
+  xPlusFrac: () => {
+    const q = pick([2, 3, 5]);
+    let p;
+    do p = between(1, 2 * q - 1); while (p % q === 0);
+    return new Equation(xPlus(new Frac(p * pick([1, -1]), q)), 0);
+  },
+  // (p/q)x = r con soluzione intera: (2/3)x = 4
+  fracCoeff: () => {
+    const q = pick([2, 3, 5]);
+    let p;
+    do p = between(1, 5); while (p % q === 0);
+    return new Equation(new Linear(new Frac(p, q), 0), p * signed([1, 2, 3]));
+  },
+  // a·x + p/q = 0
+  intXFrac: () => new Equation(new Linear(pick([2, 3]), new Frac(signed([1, 5]), pick([2, 3]))), 0),
+};
+
+export function trainingEquation(tier) {
+  switch (tier) {
+    case "easy": {                                // x ± a = 0, a·x = 0, x/a = 0
+      if (Math.random() < 0.5) return equationLevel(1);
+      const a = pick([2, 3, 4, 5, 6, 9, 10]);
+      return new Equation(new Linear(Math.random() < 0.5 ? a : new Frac(1, a), 0), 0);
+    }
+    case "paren":
+      return parenEquation();
+    default: {
+      const [lo, hi] = TRAINING_FRAC_SHOTS;
+      let eq;
+      for (let i = 0; i < 100; i++) {
+        eq = TRAINING_FRAC_FAMILIES[pick(Object.keys(TRAINING_FRAC_FAMILIES))]();
+        const k = requiredShots(eq, QX_VALUES);
+        if (k >= lo && k <= hi) return eq;
+      }
+      return eq;
+    }
+  }
+}
+
 // --- Specchio (modalita' solo web): equazioni adatte ai proiettili della fase ---
 //   "int"  proiettili 1 2 3 5 o -1 -2 -3 -5: le equazioni di 1 Minuto (livelli 1-3).
 //          Coi negativi × e ÷ cambiano anche il segno: x/2 = 0 ×(-2) da' -x = 0 e
