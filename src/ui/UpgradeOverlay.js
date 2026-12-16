@@ -1,10 +1,12 @@
 import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H, BLU, ROSSO, VIOLA, DEPTH } from "../config/settings.js";
 import { shadedBall, shadowText } from "../core/utils.js";
 import { t } from "../core/i18n.js";
+import { cardText } from "../config/survivor.js";
+import { CARD_THEMES, drawCardBase, cardEffect } from "./cardFx.js";
 
-const CARD_W = 100;
-const CARD_H = 100;
-const SPACING = 20;
+const CARD_W = 144;
+const CARD_H = 152;
+const SPACING = 16;
 const CONFETTI_TIME = 0.5;
 const DEAL_TIME = 0.3;       // scivolata di una carta
 const DEAL_STAGGER = 0.15;
@@ -71,7 +73,7 @@ export default class UpgradeOverlay {
     // scritta del livello in cui si entra
     this.banner = fixed(scene.add.bitmapText(W / 2, 40, "gold24", t("upgrade.level_banner", { n: level + 1 }))
       .setOrigin(0.5).setTint(0xffc800), 0.3);
-    this.chooseText = shadowText(scene, W / 2, (H - CARD_H) / 2 - 16, "gold12", t("upgrade.choose"))
+    this.chooseText = shadowText(scene, W / 2, (H - CARD_H) / 2 - 27, "gold12", t("upgrade.choose"))
       .setOrigin(0.5).setScrollFactor(0).setDepth(DEPTH.overlay + 0.3).setAlpha(0);
     this.objects.push(this.chooseText);
 
@@ -97,26 +99,41 @@ export default class UpgradeOverlay {
     scene.input.on("pointerdown", this.onPointer);
   }
 
+  /** dall'alto: "Consigliata", icona, titolo, descrizione, livello; sfondo animato di cardFx.js */
   makeFront(card) {
     const s = this.scene;
     const c = s.add.container(0, 0);
-    const border = card.recommended ? 0xffc800 : 0xffffff;
-    c.add(s.add.rectangle(0, 0, CARD_W, CARD_H, 0x282828).setStrokeStyle(2, border));
-    if (card.recommended) {
-      c.add(s.add.bitmapText(0, -CARD_H / 2 + 9, "gold12", t("upgrade.recommended")).setOrigin(0.5).setTint(0xffc800).setName("tag"));
-    }
-    const label = card.labelKey ? t(card.labelKey) : card.label;
-    const lines = label.split("\n").map((l) => l.trim());
-    // 4 px piu' in basso del desktop: su due righe toccherebbe la scritta "Consigliata"
-    c.add(s.add.bitmapText(0, -21, "gold12", lines.join("\n"), 12, 1).setOrigin(0.5));
-    c.add(this.makeIcon(card.icon).setPosition(0, 20));
+    const theme = CARD_THEMES[card.theme];
+    const top = -CARD_H / 2;
+    const base = s.add.graphics();
+    drawCardBase(base, theme, CARD_W, CARD_H);
+    const fx = s.add.graphics();
+    c.setData("fx", cardEffect(fx, card.theme, CARD_W, CARD_H));
+    const border = s.add.rectangle(0, 0, CARD_W, CARD_H).setStrokeStyle(2, card.recommended ? 0xffc800 : theme.border);
+    c.add([base, fx, border, this.makeIcon(card.icon).setPosition(0, top + 35)]);
+    // testo centrato con l'ombra: lo sfondo si muove sotto
+    const text = (y, font, str, color, originY = 0.5) => {
+      const make = (d, tint) => s.add.bitmapText(d, y + d, font, str, undefined, 1)
+        .setOrigin(0.5, originY).setMaxWidth(CARD_W - 8).setTint(tint);
+      const main = make(0, color);
+      c.add([make(1, 0x0a0a0a), main]);
+      return main;
+    };
+    if (card.recommended) text(top + 10, "gold12", t("upgrade.recommended"), 0xffc800).setName("tag");
+    const info = cardText(s.run, card, s.controls.isTouch);
+    text(top + 61, "gold12", t(info.title, info.fmt), theme.title);
+    text(top + 73, "gold12", t(info.desc, info.fmt), 0xf0f0f0, 0);
+    let footer = "";
+    if (info.level !== null) footer = t("card.level", { v: info.level ? `${info.level} > ${info.level + 1}` : 1 });
+    else if (card.id === "hp") footer = t("card.hp.footer", info.fmt);
+    if (footer) text(-top - 11, "gold12", footer, theme.title);
     return c;
   }
 
   makeIcon(icon) {
     const s = this.scene;
-    if (icon.kind === "sprite") return s.add.image(0, 0, "upgrade_icons", icon.frame);
-    if (icon.kind === "heart") return s.add.image(0, 0, "heart");
+    if (icon.kind === "sprite") return s.add.image(0, 0, "upgrade_icons", icon.frame).setScale(2);
+    if (icon.kind === "heart") return s.add.image(0, 0, "heart").setScale(2);
     const c = s.add.container(0, 0);
     if (icon.kind === "op") {
       const color = icon.op === "×" ? BLU : ROSSO;
@@ -191,6 +208,7 @@ export default class UpgradeOverlay {
     back.setVisible(false).setScale(1);
     if (sl.tag) sl.tag.setAlpha((130 + 125 * (Math.sin(this.totalT * 2.5) + 1) / 2) / 255);
     if (this.phase === "confetti") return;
+    front.getData("fx")(dt, this.totalT);
 
     if (this.phase === "deal") {
       const k = (this.phaseT - i * DEAL_STAGGER) / DEAL_TIME;

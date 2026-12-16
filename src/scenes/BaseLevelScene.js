@@ -1,4 +1,4 @@
-import { CONTACT_DPS, CHARGE_TIME, DEPTH, Op } from "../config/settings.js";
+import { CONTACT_DPS, CHARGE_TIME, DEPTH, HP_MAX, Op } from "../config/settings.js";
 import { changeScene } from "../ui/transitions.js";
 import { overlaps } from "../core/utils.js";
 import { selectedValue, changeValue, cycleValue } from "../core/run.js";
@@ -12,6 +12,10 @@ import Bullet from "../entities/Bullet.js";
 import Coin from "../entities/Coin.js";
 import Hud from "../ui/Hud.js";
 import ChargeFx from "../ui/chargeFx.js";
+import BulletTrails from "../ui/bulletTrails.js";
+
+const HP_BAR_W = 15;       // px con la vita di partenza
+const HP_BAR_MAX_W = 45;
 
 /** scritta del colpo: "+2", "x1/2", e i negativi tra parentesi "+(-1/2)" */
 export function shotLabel(op, value) {
@@ -85,6 +89,8 @@ export default class BaseLevelScene extends Phaser.Scene {
     this.charging = { add: null, sub: null }; // secondi di pressione, null = non in carica
     // energia risucchiata dal player mentre carica × / ÷, onda d'urto a carica piena
     this.chargeFx = new ChargeFx(this, () => (this.player && !this.player.isDead ? this.player.center : null));
+
+    this.trails = new BulletTrails(this);   // scie dei proiettili
 
     // menu di pausa: da azzerare qui, Phaser riusa la stessa istanza della scena
     this.pauseOpen = false;
@@ -272,13 +278,15 @@ export default class BaseLevelScene extends Phaser.Scene {
     this.coins = this.coins.filter((cn) => !cn.dead);
   }
 
-  drawHpBar() {
+  /** la barra si allunga se il massimo supera quello di partenza (carta +100 HP del Survivor) */
+  drawHpBar(hpMax = this.run.hpMax) {
     const p = this.player;
-    const w = 15;
+    const w = Math.min(HP_BAR_MAX_W, Math.round((HP_BAR_W * hpMax) / HP_MAX));
     const h = 4;
     const x = Math.round(p.sprite.x - w / 2);
     const y = Math.round(p.spriteBottom);
-    const ratio = Math.max(0, this.run.hp / this.run.hpMax);
+    const ratio = Phaser.Math.Clamp(this.run.hp / hpMax, 0, 1);
+    this.hpBarRect = { x, y, w, h };
     this.hpBar.clear();
     this.hpBar.fillStyle(0x780000, 0.55).fillRect(x, y, w, h);
     this.hpBar.fillStyle(0x00b400, 0.67).fillRect(x, y, Math.floor(w * ratio), h);

@@ -63,6 +63,7 @@ export default class Bullet {
   update(dt) {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
+    this.scene.trails?.track(this, Math.hypot(this.vx, this.vy) * dt);   // scia (ui/bulletTrails.js)
     if (this.ring) {
       this.pulseT += dt * PULSE_SPEED;
       const s = (Math.sin(this.pulseT) + 1) / 2;

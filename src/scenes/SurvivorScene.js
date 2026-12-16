@@ -1,5 +1,5 @@
 import { LOGICAL_WIDTH as W, DEPTH } from "../config/settings.js";
-import { SURVIVOR, WAVES, applyUpgrade, drawUpgrades } from "../config/survivor.js";
+import { SURVIVOR, WAVES, FAST, applyUpgrade, drawUpgrades, electricTargets } from "../config/survivor.js";
 import { overlaps, shadowText } from "../core/utils.js";
 import { newSurvivorRun } from "../core/run.js";
 import { getProfile } from "../core/profile.js";
@@ -8,8 +8,9 @@ import { survivorNumber, survivorEquation } from "../math/generators.js";
 import Frac from "../math/fraction.js";
 import MathEnemy from "../entities/enemies/MathEnemy.js";
 import Potion from "../entities/Potion.js";
-import { AURA } from "../entities/Bullet.js";
 import UpgradeOverlay from "../ui/UpgradeOverlay.js";
+import WaveHud from "../ui/WaveHud.js";
+import PotionAura from "../ui/PotionAura.js";
 import BaseLevelScene from "./BaseLevelScene.js";
 import { changeScene } from "../ui/transitions.js";
 
@@ -18,6 +19,8 @@ const POTIONS = ["ice", "electric", "fire"];
 const UPGRADE_ICONS = [
   ["speedLevel", 0], ["bulletSpeedLevel", 1], ["ice", 2], ["electric", 3], ["fire", 4],
 ];
+const HP_GROW_TIME = 0.8;   // s: la barra della vita si allunga dopo la carta +100 HP
+const HP_GREEN = 0x78f08c;
 const FIRE_COLORS = [0xff8c28, 0xffc83c, 0xff5a1e];
 
 /** Modalita' Survivor (survivor_state.py): ondate infinite di numeri che inseguono il player,
@@ -44,6 +47,7 @@ export default class SurvivorScene extends BaseLevelScene {
     this.waveIndex = 0;
     this.wave = WAVES[0];
     this.waveTimer = 0;
+    this.waveFrozen = false;     // troppi nemici: il tempo dell'ondata e' fermo
     this.spawnTimers = {};
     this.cycleScale = 1;
 
@@ -63,15 +67,16 @@ export default class SurvivorScene extends BaseLevelScene {
   createSurvivorHud() {
     const fixed = (o) => o.setScrollFactor(0).setDepth(DEPTH.hud);
     this.timerText = shadowText(this, W - 50, 30, "gold12", "0:00").setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH.hud);
-    this.waveText = shadowText(this, W - 50, 55, "gold12", "Wave 1").setOrigin(1, 0).setScrollFactor(0).setDepth(DEPTH.hud);
+    this.waveHud = new WaveHud(this, W - 50, 60);
     this.levelText = shadowText(this, W / 2, 14, "gold12", "Level 1").setOrigin(0.5, 1).setScrollFactor(0).setDepth(DEPTH.hud);
     this.barsGfx = fixed(this.add.graphics());
     this.iconRow = [];
+    this.hpGrow = null;          // { from, t } mentre la barra della vita si allunga
   }
 
   createFx() {
     this.fxGfx = this.add.graphics().setDepth(DEPTH.worldFx - 10);   // ghiaccio, fulmini, cerchi di fuoco
-    this.auraGfx = this.add.graphics();                                // ombre colorate sotto il player
+    this.potionAura = new PotionAura(this, this.player);               // player ghiacciato, elettrico o in fiamme
     this.iceFx = [];
     this.lightningFx = [];
     this.fireRings = [];
@@ -79,10 +84,6 @@ export default class SurvivorScene extends BaseLevelScene {
       speedY: { min: -14, max: -6 }, speedX: { min: -3, max: 3 }, lifespan: { min: 400, max: 700 },
       scale: { start: 1, end: 0.5 }, alpha: { start: 1, end: 0 }, tint: FIRE_COLORS, emitting: false,
     }).setDepth(DEPTH.worldFx - 5);
-    this.auraFx = this.add.particles(0, 0, "px", {
-      speedY: { min: -20, max: -10 }, lifespan: { min: 500, max: 900 }, scale: { start: 1, end: 0.5 },
-      alpha: { start: 0.7, end: 0 }, emitting: false,
-    });
   }
 
   // --- sparo potenziato e pozioni ---
@@ -122,7 +123,7 @@ export default class SurvivorScene extends BaseLevelScene {
 
   /** blocca il colpito; la scarica salta al nemico piu' vicino entro 100 px, fino a 2^livello (apply_electric_chain) */
   electricChain(hit, level) {
-    const maxTargets = Math.min(16, 2 ** level);
+    const maxTargets = electricTargets(level);
     hit.applyStop(2);
     const chained = [hit];
     let current = hit;
@@ -233,6 +234,7 @@ export default class SurvivorScene extends BaseLevelScene {
   updateWaves(dt) {
     // troppi nemici in campo: tempo dell'ondata e spawn fermi
     const tooMany = this.enemies.filter((e) => !e.isMinion).length >= SURVIVOR.maxEnemies;
+    this.waveFrozen = tooMany;
     const eff = tooMany ? 0 : dt;
     this.waveTimer += eff;
     if (this.waveTimer >= this.wave.duration) {
@@ -286,11 +288,42 @@ export default class SurvivorScene extends BaseLevelScene {
     this.aimDots.clear();
     const cards = drawUpgrades(this.run, this.levelUps);
     this.overlay = new UpgradeOverlay(this, cards, this.levelUps, (card) => {
+      const hpMax = this.run.hpMax;
       if (card) applyUpgrade(this.run, card.id);
+      if (this.run.hpMax > hpMax) this.showHpGain(hpMax);
       this.player.speed = this.run.speed;
       this.overlay = null;
       this.gameState = "play";
     });
+  }
+
+  /** carta +100 HP: la barra si allunga lampeggiando, con la scritta e dei "+" verdi */
+  showHpGain(from) {
+    this.hpGrow = { from, t: 0 };
+    const p = this.player;
+    this.floatingText({ x: p.sprite.x, y: p.hitbox.top - 20 }, `+${this.run.hpMax - from} HP`, HP_GREEN);
+    for (let i = 0; i < 7; i++) {
+      const y = p.spriteBottom + Phaser.Math.Between(-6, 4);
+      const plus = this.add.bitmapText(p.sprite.x + Phaser.Math.Between(-18, 18), y, "gold12", "+")
+        .setOrigin(0.5).setTint(HP_GREEN).setDepth(DEPTH.worldFx).setAlpha(0);
+      this.tweens.add({
+        targets: plus, y: y - Phaser.Math.Between(18, 34), alpha: { from: 1, to: 0 },
+        delay: i * 70, duration: 700, onComplete: () => plus.destroy(),
+      });
+    }
+  }
+
+  updateHpBar(dt) {
+    const grow = this.hpGrow;
+    if (!grow) { this.drawHpBar(); return; }
+    grow.t += dt;
+    const k = easeOutQuad(Math.min(1, grow.t / HP_GROW_TIME));
+    this.drawHpBar(grow.from + (this.run.hpMax - grow.from) * k);
+    if (Math.floor(grow.t / 0.1) % 2 === 0) {
+      const b = this.hpBarRect;
+      this.hpBar.lineStyle(1, HP_GREEN, 1).strokeRect(b.x - 0.5, b.y - 0.5, b.w + 1, b.h + 1);
+    }
+    if (grow.t >= HP_GROW_TIME) this.hpGrow = null;
   }
 
   // --- ciclo ---
@@ -345,10 +378,10 @@ export default class SurvivorScene extends BaseLevelScene {
     this.updateCoins(dt);
     if (this.gameState === "play" && this.updateScoreBar()) this.openUpgrades();
 
-    this.drawHpBar();
+    this.updateHpBar(dt);
     this.drawAimDots();
     this.drawFx(dt);
-    this.drawSurvivorHud();
+    this.drawSurvivorHud(dt);
   }
 
   /** una vita sola: animazione di morte, dissolvenza e statistiche (check_death_campagna).
@@ -406,38 +439,26 @@ export default class SurvivorScene extends BaseLevelScene {
     }
     this.fireRings = this.fireRings.filter((r) => r.delay > 0 || r.ttl > 0);
 
-    // ombre colorate sotto il player con una pozione attiva (ghiaccio sotto, elettrico sopra)
-    const a = this.auraGfx.clear();
-    const run = this.run;
-    const p = this.player;
-    const active = [
-      ["ice", AURA.ice, 90, 40, 12], ["fire", AURA.fire, 100, 34, 10], ["electric", AURA.electric, 120, 28, 8],
-    ].filter(([k]) => run.potionTimer[k] > 0);
-    if (!active.length || p.isDead) return;
-    const breathe = 1 + 0.06 * Math.sin(time() * 3);
-    const feet = p.hitbox.bottom - 2;
-    a.setDepth(p.hitbox.bottom - 0.02);
-    for (const [kind, color, alpha, w, h] of active) {
-      a.fillStyle(color, alpha / 255).fillEllipse(p.hitbox.centerX, feet, Math.round(w * breathe), h);
-      if (Math.random() < dt * 15) {
-        this.auraFx.setParticleTint(color);
-        this.auraFx.setDepth(p.hitbox.bottom - 0.01);
-        this.auraFx.emitParticleAt(p.hitbox.centerX + Phaser.Math.FloatBetween(-w / 2, w / 2) * 0.8, feet + Phaser.Math.FloatBetween(-h / 2, h / 2) * 0.6);
-      }
-    }
+    this.potionAura.update(dt, this.run.potionTimer);
   }
 
-  drawSurvivorHud() {
+  /** aspetto dell'ondata nell'HUD (ui/WaveHud.js) */
+  waveKind() {
+    const { spawns } = this.wave;
+    if (spawns.some((s) => s.enemy === "boss")) return "boss";
+    return spawns.some((s) => s.speed >= FAST) ? "fast" : "normal";
+  }
+
+  drawSurvivorHud(dt) {
     const s = Math.floor(this.elapsed);
     this.timerText.setText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
-    this.waveText.setText(`Wave ${this.waveIndex + 1}`);
+    this.waveHud.update(dt, {
+      index: this.waveIndex, kind: this.waveKind(), frozen: this.waveFrozen,
+      remaining: Math.max(0, 1 - this.waveTimer / this.wave.duration),
+    });
     this.levelText.setText(`Level ${this.bar.level}`);
 
     const g = this.barsGfx.clear();
-    // durata dell'ondata, sotto al numero
-    const remaining = Math.max(0, 1 - this.waveTimer / this.wave.duration);
-    g.fillStyle(0x282828, 1).fillRect(W - 100, 71, 50, 4);
-    g.fillStyle(0xdcdcdc, 1).fillRect(W - 100, 71, Math.floor(50 * remaining), 4);
     // barra del livello in alto al centro
     const bw = Math.floor(W / 3);
     const bx = Math.floor((W - bw) / 2);
@@ -463,4 +484,3 @@ export default class SurvivorScene extends BaseLevelScene {
 }
 
 const easeOutQuad = (k) => 1 - (1 - k) * (1 - k);
-const time = () => performance.now() / 1000;

@@ -140,7 +140,7 @@ src/
     StatsScene.js        riepilogo animato di fine partita (tutte le modalità), invio alla classifica
     CreditsScene.js      crediti
   entities/              Player, Bullet, Coin, Chest, Door, Potion, enemies/MathEnemy (numero, polinomio o equazione)
-  ui/                    Hud, DialogBox, TouchControls, UpgradeOverlay, mathText, menuBackground, weaponIcon, floatingReward, floaters
+  ui/                    Hud, DialogBox, TouchControls, UpgradeOverlay, cardFx (sfondi delle carte), WaveHud, PotionAura (player con una pozione attiva), bulletTrails (scia dei proiettili), mathText, menuBackground, weaponIcon, floatingReward, floaters
 tests/algebra.mjs        test del motore algebrico: node tests/algebra.mjs
 tests/physics.mjs        test della Fisica (ogni formula si risolve coi proiettili della manche): node tests/physics.mjs
 tests/parametric.mjs     test del Parametrico contro 120 casi calcolati con sympy: node tests/parametric.mjs

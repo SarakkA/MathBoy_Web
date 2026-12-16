@@ -19,7 +19,7 @@ export const SURVIVOR = {
 };
 
 const BASE = 30;
-const FAST = 55;
+export const FAST = 55;   // da qui in su l'ondata e' "rapida" (anche nell'HUD)
 const VERY_FAST = BASE + 50;
 const D = 20;   // durata base di un'ondata (s)
 const NICE = 40;
@@ -56,26 +56,35 @@ export const WAVES = [
 // Carte potenziamento (ui/upgrade_speed.py). minLevel: compaiono dal livello indicato;
 // once: si prendono una volta sola; recommended: bordo dorato e scritta "Consigliata".
 // icon: { kind: "sprite", frame } in upgrade_icons.png, "heart", { kind: "op" }, { kind: "ammo" }
+// text: titolo e descrizione, card.<text>.title e .desc in config/webStrings.js (vedi cardText)
+// theme: colori e sfondo animato (ui/cardFx.js)
 export const UPGRADES = [
-  { id: "bulletSpeed", label: "+40 \nBullet Speed", icon: { kind: "sprite", frame: 1 } },
-  { id: "speed", label: "+20 \nSpeed", icon: { kind: "sprite", frame: 0 } },
-  { id: "hp", label: "HP \n+100", minLevel: 3, icon: { kind: "heart" } },
-  { id: "mul", labelKey: "upgrade.unlock_mul", minLevel: 5, once: true, recommended: true, icon: { kind: "op", op: "×" } },
-  { id: "div", labelKey: "upgrade.unlock_div", minLevel: 5, once: true, recommended: true, icon: { kind: "op", op: "÷" } },
-  { id: "ammo2", labelKey: "upgrade.unlock_ammo", once: true, recommended: true, icon: { kind: "ammo", value: 2 } },
-  { id: "ammo3", labelKey: "upgrade.unlock_ammo", minLevel: 2, once: true, recommended: true, icon: { kind: "ammo", value: 3 } },
-  { id: "ammo5", labelKey: "upgrade.unlock_ammo", minLevel: 4, once: true, recommended: true, icon: { kind: "ammo", value: 5 } },
-  { id: "ice", labelKey: "upgrade.ice", minLevel: 7, icon: { kind: "sprite", frame: 2 } },
-  { id: "electric", labelKey: "upgrade.electric", minLevel: 7, icon: { kind: "sprite", frame: 3 } },
-  { id: "fire", labelKey: "upgrade.fire", minLevel: 10, icon: { kind: "sprite", frame: 4 } },
+  { id: "bulletSpeed", text: "bullet_speed", theme: "bulletSpeed", icon: { kind: "sprite", frame: 1 } },
+  { id: "speed", text: "speed", theme: "speed", icon: { kind: "sprite", frame: 0 } },
+  { id: "hp", text: "hp", theme: "hp", minLevel: 3, icon: { kind: "heart" } },
+  { id: "mul", text: "mul", theme: "mul", minLevel: 5, once: true, recommended: true, icon: { kind: "op", op: "×" } },
+  { id: "div", text: "div", theme: "div", minLevel: 5, once: true, recommended: true, icon: { kind: "op", op: "÷" } },
+  { id: "ammo2", text: "ammo", theme: "ammo", once: true, recommended: true, icon: { kind: "ammo", value: 2 } },
+  { id: "ammo3", text: "ammo", theme: "ammo", minLevel: 2, once: true, recommended: true, icon: { kind: "ammo", value: 3 } },
+  { id: "ammo5", text: "ammo", theme: "ammo", minLevel: 4, once: true, recommended: true, icon: { kind: "ammo", value: 5 } },
+  { id: "ice", text: "ice", theme: "ice", minLevel: 7, icon: { kind: "sprite", frame: 2 } },
+  { id: "electric", text: "electric", theme: "electric", minLevel: 7, icon: { kind: "sprite", frame: 3 } },
+  { id: "fire", text: "fire", theme: "fire", minLevel: 10, icon: { kind: "sprite", frame: 4 } },
 ];
+
+const SPEED_STEP = 20;         // px/s
+const BULLET_SPEED_STEP = 40;
+const HP_STEP = 100;
+
+/** nemici bloccati da un colpo elettrico, per livello della carta */
+export const electricTargets = (level) => Math.min(16, 2 ** level);
 
 /** effetto della carta sulla run del Survivor (UpgradeBase.apply) */
 export function applyUpgrade(run, id) {
   switch (id) {
-    case "speed": run.speed += 20; run.speedLevel++; break;
-    case "bulletSpeed": run.bulletSpeed += 40; run.bulletSpeedLevel++; break;
-    case "hp": run.hp = Math.min(run.hp + 100, run.hpMax); break;
+    case "speed": run.speed += SPEED_STEP; run.speedLevel++; break;
+    case "bulletSpeed": run.bulletSpeed += BULLET_SPEED_STEP; run.bulletSpeedLevel++; break;
+    case "hp": run.hpMax += HP_STEP; run.hp += HP_STEP; break; // a differenza del desktop cresce anche il massimo
     case "mul": run.canMul = true; break;
     case "div": run.canDiv = true; break;
     case "ammo2": case "ammo3": case "ammo5": {
@@ -87,6 +96,25 @@ export function applyUpgrade(run, id) {
     default: break;
   }
   if (UPGRADES.find((u) => u.id === id)?.once) run.takenOnce.push(id);
+}
+
+/** testi della carta coi numeri della partita in corso: chiavi per t(), valori da inserire e
+ *  livello attuale (null per le carte senza livelli). touch: × e ÷ si caricano coi bottoni */
+export function cardText(run, card, touch = false) {
+  const out = { title: `card.${card.text}.title`, desc: `card.${card.text}.desc`, fmt: {}, level: null };
+  const percent = (step, now) => Math.round((step / now) * 100);
+  switch (card.id) {
+    case "speed": out.level = run.speedLevel; out.fmt.n = percent(SPEED_STEP, run.speed); break;
+    case "bulletSpeed": out.level = run.bulletSpeedLevel; out.fmt.n = percent(BULLET_SPEED_STEP, run.bulletSpeed); break;
+    case "hp": out.fmt = { n: HP_STEP, a: run.hpMax, b: run.hpMax + HP_STEP }; break;
+    case "mul": case "div": if (touch) out.desc += "_touch"; break;
+    case "ice": case "electric": case "fire":
+      out.level = run.potionLevel[card.id];
+      out.fmt.n = electricTargets(out.level + 1);
+      break;
+    default: out.fmt.n = card.icon.value; break;
+  }
+  return out;
 }
 
 /** fino a 3 carte a caso tra quelle disponibili al livello (upgrade_overlay.py _generate_cards) */
