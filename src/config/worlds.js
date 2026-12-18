@@ -127,7 +127,7 @@ export const STORY_ROW = ["Z", "Q", "ZX", "QX", "EQ"].map((id) => ({ id, labelKe
 export const ALL_MAPS = [
   ...new Set(Object.values(WORLDS).flatMap((w) => w.rooms.map((r) => r.map))),
   "survivor_map",
-  "Letterale_map",   // Fisica
+  "Letterale_map",   // Parametrico
   "multiplayer_map", // coop e arena online
   "versus_map",      // versus online (tools/make_versus_map.py)
   "Freestyle_map",   // 1 Minuto

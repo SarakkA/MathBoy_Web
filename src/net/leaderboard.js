@@ -26,13 +26,13 @@ export const MODE = {
   QX: "Mondo QX",
   EQ: "Mondo EQ",
   SURVIVOR: "Survivor",
-  PARAMETRIC: "Letterale", // ormai solo dal desktop: sul web al suo posto c'e' la Fisica
+  PARAMETRIC: "Letterale",
   ONE_MINUTE: "1 Minute",
   // solo web (il desktop non le ha)
   SYSTEMS: "Sistemi",
   COOP: "Coop",
   MIRROR: "Specchio",
-  PHYSICS: "Fisica",
+  PHYSICS: "Fisica", // modalita' messa da parte: fuori da menu e classifiche
 };
 
 // (mode|field|dir|limit|thenField|thenDir) -> { time, rows }: non si interroga il db a ogni apertura.
@@ -194,12 +194,14 @@ export async function getPosition(mode, field, value, dir = "DESCENDING", then =
   if (!finite(value) || (then && !finite(then[2]))) return null;
   const filter = (path, op, v) => ({ fieldFilter: { field: { fieldPath: path }, op, value: v } });
   const beyond = (d) => (d === "ASCENDING" ? "LESS_THAN" : "GREATER_THAN");
-  const count = async (filters) => {
+  const count = async (path, d, filters) => {
     const query = {
       structuredAggregationQuery: {
         structuredQuery: {
           from: [{ collectionId: "scores" }],
           where: { compositeFilter: { op: "AND", filters: [filter("mode", "EQUAL", { stringValue: mode }), ...filters] } },
+          // l'ordine della classifica: senza, Firestore cerca un indice crescente che non c'e'
+          orderBy: [{ field: { fieldPath: path }, direction: d }],
         },
         aggregations: [{ alias: "better", count: {} }],
       },
@@ -211,8 +213,8 @@ export async function getPosition(mode, field, value, dir = "DESCENDING", then =
   };
   try {
     const counts = await Promise.all([
-      count([filter(field, beyond(dir), toValue(value))]),
-      then ? count([filter(field, "EQUAL", toValue(value)), filter(then[0], beyond(then[1]), toValue(then[2]))]) : 0,
+      count(field, dir, [filter(field, beyond(dir), toValue(value))]),
+      then ? count(then[0], then[1], [filter(field, "EQUAL", toValue(value)), filter(then[0], beyond(then[1]), toValue(then[2]))]) : 0,
     ]);
     return counts[0] + counts[1] + 1;
   } catch (e) {

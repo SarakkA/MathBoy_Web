@@ -84,7 +84,13 @@ export function newSurvivorRun(skin = 0) {
   };
 }
 
-/** partita Fisica (modalita' solo web, al posto del Parametrico del desktop): tutte le
+/** partita Parametrico (game_manager.py default_data_LETTERALE): munizioni a, b, -1, 2
+ *  e tutte le operazioni gia' attive. Le lettere sono le stringhe "a" e "b" (src/math/parametric.js) */
+export function newParametricRun(skin = 0) {
+  return { ...newPhysicsRun(skin), mode: "parametric", values: ["a", "b", -1, 2] };
+}
+
+/** partita Fisica (modalita' solo web, messa da parte: non e' nel menu): tutte le
  *  operazioni; i proiettili (le lettere) li mette la scena a ogni manche (config/physics.js) */
 export function newPhysicsRun(skin = 0) {
   return {

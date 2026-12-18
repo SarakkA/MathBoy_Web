@@ -13,6 +13,9 @@
 //           coefficienti interi diviso un monomio (es. 2b), fattori comuni semplificati.
 //           Il desktop chiama cancel su entrambi i lati a ogni colpo, qui e' lo stesso.
 //
+// La modalita' sul web usa Rat, ma tiene le parentesi (parametric.js); albero e ParamEquation
+// restano per confrontare i conti con sympy (tests/parametric.mjs).
+//
 // I valori sparabili sono numeri interi oppure le stringhe "a" e "b".
 import { Op } from "../config/settings.js";
 import Frac from "./fraction.js";
@@ -96,6 +99,24 @@ export class Rat {
   /** + k·v (k = 1 oppure -1) */
   addScaled(v, k) {
     return new Rat(polyAdd(this.num, polyScale(polyMul(polyOf(v), this.denPoly()), k)), this.den).cancel();
+  }
+
+  /** somma con un altro Rat */
+  plus(r) {
+    const num = polyAdd(polyMul(this.num, r.denPoly()), polyMul(r.num, this.denPoly()));
+    return new Rat(num, { c: this.den.c * r.den.c, e: this.den.e.map((v, i) => v + r.den.e[i]) }).cancel();
+  }
+
+  /** prodotto con un altro Rat */
+  times(r) {
+    return new Rat(polyMul(this.num, r.num), { c: this.den.c * r.den.c, e: this.den.e.map((v, i) => v + r.den.e[i]) }).cancel();
+  }
+
+  isZero() { return this.num.size === 0; }
+
+  isOne() {
+    return this.den.c === 1 && this.den.e.every((v) => v === 0) && this.num.size === 1
+      && Boolean(this.num.get("0,0,0")?.isOne());
   }
 
   mul(v) { return new Rat(polyMul(this.num, polyOf(v)), this.den).cancel(); }
@@ -248,16 +269,13 @@ function toRat(n) {
   if (n.k === "num") return new Rat(polyConst(n.v));
   if (n.k === "sym") return Rat.of(n.s);
   if (n.k === "add") {
-    return n.terms.map(toRat).reduce((p, q) => {
-      const num = polyAdd(polyMul(p.num, q.denPoly()), polyMul(q.num, p.denPoly()));
-      return new Rat(num, { c: p.den.c * q.den.c, e: p.den.e.map((v, i) => v + q.den.e[i]) }).cancel();
-    });
+    return n.terms.map(toRat).reduce((p, q) => p.plus(q));
   }
   let r = new Rat(polyConst(n.c.num)).div(n.c.den);
   for (const { b, e } of n.f) {
     const br = toRat(b);
     if (e > 0) {
-      for (let i = 0; i < e; i++) r = new Rat(polyMul(r.num, br.num), { c: r.den.c * br.den.c, e: r.den.e.map((v, j) => v + br.den.e[j]) }).cancel();
+      for (let i = 0; i < e; i++) r = r.times(br);
     } else {
       for (let i = 0; i < -e; i++) r = r.div(b.s);
     }
@@ -281,14 +299,14 @@ function termVector(n, adds) {
 
 // --- da forma a pezzi da impaginare (src/ui/mathText.js) ---
 
-const text = (s) => ({ t: "text", s });
+export const text = (s) => ({ t: "text", s });
 
 /** lettere con esponente: a, b², x */
 function symTokens(name, e) {
   return e === 1 ? [text(name)] : [text(name), { t: "sup", s: String(e) }];
 }
 
-function monoTokens(e) {
+export function monoTokens(e) {
   return VARS.flatMap((v, i) => (e[i] > 0 ? symTokens(v, e[i]) : []));
 }
 
@@ -304,7 +322,7 @@ function magnitude(coef, e) {
 /** somma di termini [negativo, pezzi, { isConst, nsyms }]: il primo col meno attaccato,
  *  gli altri con l'operatore. Come sympy, "-x + 1" si scrive "1 - x": con due soli termini,
  *  una costante positiva e un termine negativo in una sola lettera, la costante va prima. */
-function sumTokens(terms) {
+export function sumTokens(terms) {
   if (terms.length === 2) {
     const [t0, t1] = terms;
     if (t0[0] && t0[2]?.nsyms === 1 && !t1[0] && t1[2]?.isConst) terms = [t1, t0];
@@ -329,23 +347,26 @@ function syms(n) {
 }
 
 export function ratTokens(r) {
+  return sumTokens(ratParts(r));
+}
+
+/** termini di un Rat come li vuole sumTokens: [negativo, pezzi, dati]; nessuno se vale 0 */
+export function ratParts(r) {
   const terms = sortedTerms(r.num);
-  if (terms.length === 0) return [text("0")];
   const denMono = monoTokens(r.den.e);
   if (denMono.length === 0) {
     // denominatore solo numerico: sympy scrive la somma di frazioni separate (x/2 - 1/2)
-    return sumTokens(terms.map(([e, c]) => {
+    return terms.map(([e, c]) => {
       const f = c.div(r.den.c);
       return [f.sign() < 0, magnitude(f, e), monoMeta(e)];
-    }));
+    });
   }
   const den = r.den.c === 1 ? denMono : [text(String(r.den.c)), ...denMono];
   if (terms.length === 1) {
     const [e, c] = terms[0];
-    const out = c.sign() < 0 ? [{ t: "sign", s: "-" }] : [];
-    return [...out, { t: "frac", num: magnitude(c, e), den }];
+    return [[c.sign() < 0, [{ t: "frac", num: magnitude(c, e), den }]]];
   }
-  return [{ t: "frac", num: sumTokens(terms.map(([e, c]) => [c.sign() < 0, magnitude(c, e), monoMeta(e)])), den }];
+  return [[false, [{ t: "frac", num: sumTokens(terms.map(([e, c]) => [c.sign() < 0, magnitude(c, e), monoMeta(e)])), den }]]];
 }
 
 /** [negativo, pezzi del modulo] di un termine dell'albero */
@@ -429,60 +450,6 @@ export class ParamEquation {
   toString() {
     return tokensToString(this.toTokens());
   }
-}
-
-// --- generazione (enemy_parametric.py): una catena di `level` mosse, ognuna annullabile
-//     con UN colpo delle munizioni [a, b, -1, 2] ---
-
-const ADD_LETTERS = ["a", { neg: "a" }, "b", { neg: "b" }];
-const ADD_NUMBERS = [1, -1, 2, -2];
-const FACTORS = [2, -1, "a", "b"];
-const sameTerm = (u, v) => JSON.stringify(u) === JSON.stringify(v);
-const negTerm = (t) => (typeof t === "object" ? t.neg : isSym(t) ? { neg: t } : -t);
-
-/** mosse ancora ammesse: nessuna coppia deve fondersi in un colpo solo (candidates) */
-function candidates(chain) {
-  const usedTerms = chain.filter(([k]) => k === "add").map(([, v]) => v);
-  const usedFactors = chain.filter(([k]) => k !== "add").map(([, v]) => v);
-  const out = [];
-  for (const t of ADD_LETTERS) {
-    if (!usedTerms.some((u) => sameTerm(u, t) || sameTerm(u, negTerm(t)))) out.push(["add", t]);
-  }
-  if (!ADD_NUMBERS.some((n) => usedTerms.includes(n))) out.push(...ADD_NUMBERS.map((n) => ["add", n]));
-  for (const f of FACTORS) {
-    if (!usedFactors.includes(f)) {
-      out.push(["mul", f]);
-      if (f !== -1) out.push(["div", f]);
-    }
-  }
-  return out;
-}
-
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
-
-// lato destro: piccolo e leggibile, indipendente dalla catena (RHS_POOL)
-const RHS_POOL = [
-  () => N(0), () => N(1), () => N(2), () => N(-1), () => N(3), () => S("a"), () => S("b"),
-  () => tAdd(S("a"), S("b")), () => tAdd(S("a"), tMulNum(S("b"), -1)), () => tMulNum(S("a"), 2),
-  () => tMulNum(S("b"), 2), () => tAdd(S("a"), N(1)), () => tAdd(S("b"), N(-1)), () => tMulSym(S("a"), "b", 1),
-];
-
-/** catena di mosse applicata a x = lato sinistro; lato destro dal pool; lati scambiati a caso */
-export function generateParametric(level) {
-  const chain = [];
-  for (let i = 0; i < level; i++) {
-    const c = candidates(chain);
-    if (!c.length) break;
-    chain.push(pick(c));
-  }
-  let lhs = S("x");
-  for (const [kind, v] of chain) lhs = tApply(lhs, kind, v);
-  const rhs = pick(RHS_POOL)();
-  const eq = Math.random() < 0.5
-    ? new ParamEquation({ tree: lhs }, { tree: rhs })
-    : new ParamEquation({ tree: rhs }, { tree: lhs });
-  eq.chain = chain;
-  return eq;
 }
 
 // per i test

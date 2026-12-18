@@ -5,7 +5,7 @@ import { SKINS } from "../config/skins.js";
 import { t } from "../core/i18n.js";
 import { formatDuration } from "../core/utils.js";
 import { computeAccuracy, computeGrade } from "../core/grade.js";
-import { completeWorld, addSurvivorResult, addOneMinuteResult, getProfile } from "../core/profile.js";
+import { completeWorld, addSurvivorResult, addParametricResult, addOneMinuteResult, getProfile } from "../core/profile.js";
 import { sendScore, getPosition, MODE, LOCAL_TEST } from "../net/leaderboard.js";
 import { newRun } from "../core/run.js";
 import { changeScene } from "../ui/transitions.js";
@@ -69,6 +69,7 @@ const gradeColor = (g) => (g < 6 ? 0xff5a5a : g < 8 ? 0xffd700 : 0x6cf07a);
  *  classifica online. Un click durante la comparsa la salta.
  *  Campagna: { run }  -> sblocca il mondo successivo, precisione e voto, classifica del mondo.
  *  Survivor: { mode: "survivor", score, runTime, level, kills } -> record e classifica.
+ *  Parametrico: { mode: "parametric", score, runTime } -> record e classifica.
  *  Specchio e Fisica: { mode: "mirror" | "physics", won, seconds, phase, phases, solved }
  *  -> vittoria e classifica per tempo, oppure sconfitta e "Riprova".
  *  1 Minuto: { mode: "oneminute", kills } -> record e classifica.
@@ -350,6 +351,16 @@ export default class StatsScene extends Phaser.Scene {
         { render: num("stats.team_wipes"), value: d.wipes ?? 0 },
         { render: (v) => `${t("web.revives_col")}: ${v ?? 0}`, value: d.revives ?? 0 },
       ];
+    } else if (d.mode === "parametric") {
+      r.newRecord = addParametricResult(d.score);
+      r.title = t("stats.game_over");
+      r.subtitle = t("menu.btn.literal");
+      r.rows = [
+        { render: num("stats.score"), value: d.score },
+        { render: (v) => t("stats.time", { v: formatDuration(v ?? 0) }), value: Math.floor(d.runTime) },
+      ];
+      r.ranking = { mode: MODE.PARAMETRIC, field: "coins", value: d.score };
+      this.submit(MODE.PARAMETRIC, { coins: d.score, seconds: Math.floor(d.runTime) });
     } else if (d.mode === "systems") {
       const done = d.solved >= d.total;
       const seconds = Math.floor(d.runTime);

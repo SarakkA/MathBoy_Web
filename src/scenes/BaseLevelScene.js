@@ -159,10 +159,10 @@ export default class BaseLevelScene extends Phaser.Scene {
     const run = this.run;
     const allowed = kind === "add" ? run.canAdd : run.canSub;
     // col proiettile "x" niente carica: x·x e ÷x non esistono in questo gioco
-    // (si caricano invece le frazioni dello Specchio e le lettere della Fisica)
+    // (si caricano invece le frazioni dello Specchio e le lettere di Parametrico e Fisica)
     const v = selectedValue(run);
     const canCharge = (kind === "add" ? run.canMul : run.canDiv)
-      && (typeof v === "number" || v instanceof Frac || v instanceof Sym);
+      && (typeof v === "number" || v instanceof Frac || v instanceof Sym || run.mode === "parametric");
     if (!allowed) return;
     if (canCharge) this.charging[kind] = 0;
     else this.shoot(kind === "add" ? Op.ADD : Op.SUB);

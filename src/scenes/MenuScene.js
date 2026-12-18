@@ -23,7 +23,7 @@ const EXTRA_ROW = [
 // sotto: le modalita' in prova, bottoni piccoli
 const TEST_ROW = [
   { label: "menu.btn.one_minute", scene: "OneMinute" },
-  { label: "web.physics", scene: "Physics" },
+  { label: "menu.btn.literal", scene: "Parametric" },
   { label: "web.mirror", scene: "Mirror" },
   { label: "web.training", scene: "Training" },
 ];
