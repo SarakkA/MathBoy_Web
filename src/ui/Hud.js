@@ -1,7 +1,9 @@
-import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H, BLU, ROSSO, VIOLA, DEPTH } from "../config/settings.js";
+import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H, BLU, ROSSO, VIOLA, ORO, DEPTH } from "../config/settings.js";
 import { shadedBall, shadowText } from "../core/utils.js";
 import { t } from "../core/i18n.js";
 import { valueLabel } from "./valueLabel.js";
+import MathText from "./mathText.js";
+import { powerTokens } from "../math/tokens.js";
 
 const CHAPTER_FADE_IN = 0.8;
 const CHAPTER_HOLD = 2.5;
@@ -58,6 +60,7 @@ export default class Hud {
 
     // carica di × e ÷: arco che si riempie, poi anello che pulsa (charge_circle.py)
     this.charge = [0, 0];
+    this.power = [0, 0];       // seconda carica: potenza e radice (solo con run.canPow / canRoot)
     this.pulse = 0;
     this.chargeGfx = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.hud + 1);
 
@@ -130,9 +133,30 @@ export default class Hud {
     return this.selector.map((s) => ({ x: s.ball.x, y: s.ball.y }));
   }
 
-  /** i: 0 = bottone +/×, 1 = bottone -/÷; ratio da 0 a 1 (0 = non in carica) */
-  setCharge(i, ratio) {
+  /** i: 0 = bottone +/×, 1 = bottone -/÷; ratio da 0 a 1 (0 = non in carica);
+   *  power: seconda carica, da × a potenza e da ÷ a radice */
+  setCharge(i, ratio, power = 0) {
     this.charge[i] = ratio;
+    this.power[i] = power;
+  }
+
+  /** seconda carica piena: sul bottone compare x² o ³√x, col numero selezionato */
+  powerLabel(b, i, on) {
+    if (!on) {
+      b.powLabel?.setVisible(false);
+      return;
+    }
+    const value = this.run.values[this.run.valueIndex];
+    if (!b.powLabel) {
+      b.powLabel = new MathText(this.scene, 0, 0, { color: 0xffffff, intFont: "gold16" })
+        .setScrollFactor(0).setDepth(DEPTH.hud + 2);
+    }
+    if (b.powValue !== value) {
+      b.powValue = value;
+      b.powLabel.setValue({ toTokens: () => powerTokens(i === 0, value) });
+    }
+    b.powLabel.setVisible(true).setScale(this.touchMode ? 1.6 : 1)
+      .setPosition(b.x, b.baseY - this.buttonOffset[i]);
   }
 
   notifyClick(button) {
@@ -204,7 +228,8 @@ export default class Hud {
       const full = this.charge[i] >= 1;
       // a carica piena + diventa × (font 24 come big_fontx di hud.py) e - diventa ÷
       b.label.setFont(full && b.full === "×" ? "gold24" : "gold32").setText(full ? b.full : b.sym)
-        .setVisible(allowed[i]).setY(b.baseY - 2 - this.buttonOffset[i]);
+        .setVisible(allowed[i] && this.power[i] < 1).setY(b.baseY - 2 - this.buttonOffset[i]);
+      this.powerLabel(b, i, allowed[i] && this.power[i] >= 1);
       const ratio = this.charge[i];
       if (ratio <= 0 || !allowed[i]) return;
       const r = CHARGE_RADIUS * scale;
@@ -215,7 +240,13 @@ export default class Hud {
       } else {
         const p = (Math.sin(this.pulse) + 1) / 2;
         const thick = Math.floor(p * 3) + 2;
-        this.chargeGfx.lineStyle(thick, 0xffffff, 1).strokeCircle(b.x, b.baseY, r - 1 + thick / 2);
+        const power = this.power[i];
+        this.chargeGfx.lineStyle(thick, power >= 1 ? ORO : 0xffffff, 1).strokeCircle(b.x, b.baseY, r - 1 + thick / 2);
+        if (power > 0 && power < 1) {
+          const start = -Math.PI / 2;
+          this.chargeGfx.lineStyle(3, ORO, 1).beginPath()
+            .arc(b.x, b.baseY, r + 5, start, start + power * Math.PI * 2).strokePath();
+        }
       }
     });
 

@@ -5,6 +5,7 @@ export const LOGICAL_HEIGHT = 360;
 export const BLU = 0x003cff;
 export const ROSSO = 0xdc3232;
 export const VIOLA = 0xff00ff;
+export const ORO = 0xffd23f;         // carica di potenza e radice
 
 export const PLAYER_SPEED = 80;      // px/s, player.py
 export const BULLET_SPEED = 150;     // px/s, player.py
@@ -17,6 +18,7 @@ export const ENEMY_SOLVE_DELAY = 1;  // s tra lo 0 e la sparizione del nemico, e
 export const CHEST_FRAME_TIME = 0.15; // s per frame dell'apertura del baule, tesoro.py
 export const TEXT_SPEED = 0.02;      // s per carattere del dialogo, interactable.py
 export const CHARGE_TIME = 0.5;      // s di pressione per sparare × o ÷ (level_base.py min_charge_time)
+export const POWER_TIME = 0.7;       // s in piu', dopo × o ÷, per arrivare a potenza o radice (solo web, run.canPow)
 
 // profondita' (depth) dei livelli di disegno
 export const DEPTH = {
@@ -32,4 +34,5 @@ export const DEPTH = {
 };
 
 // il valore e' anche il simbolo mostrato nel testo fluttuante (floating_text.py)
-export const Op = { ADD: "+", SUB: "-", MUL: "x", DIV: "÷" };
+// POW e ROOT (potenza e radice) esistono solo nella modalita' di prova Potenze e radici
+export const Op = { ADD: "+", SUB: "-", MUL: "x", DIV: "÷", POW: "^", ROOT: "√" };

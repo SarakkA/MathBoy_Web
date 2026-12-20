@@ -1,4 +1,4 @@
-import { CONTACT_DPS, CHARGE_TIME, DEPTH, HP_MAX, Op } from "../config/settings.js";
+import { CONTACT_DPS, CHARGE_TIME, POWER_TIME, DEPTH, HP_MAX, Op } from "../config/settings.js";
 import { changeScene } from "../ui/transitions.js";
 import { overlaps } from "../core/utils.js";
 import { selectedValue, changeValue, cycleValue } from "../core/run.js";
@@ -168,13 +168,20 @@ export default class BaseLevelScene extends Phaser.Scene {
     else this.shoot(kind === "add" ? Op.ADD : Op.SUB);
   }
 
-  /** rilascio: carica piena -> × o ÷, altrimenti + o - */
+  /** seconda carica, dopo × o ÷: potenza o radice. Solo dove la run ha canPow / canRoot
+   *  (modalita' di prova Potenze e radici) */
+  canPower(kind) {
+    return Boolean(kind === "add" ? this.run.canPow : this.run.canRoot);
+  }
+
+  /** rilascio: carica piena -> × o ÷, seconda carica -> potenza o radice, altrimenti + o - */
   fireRelease(kind) {
     const t0 = this.charging[kind];
     this.charging[kind] = null;
     if (t0 === null || !this.canAct()) return;
     const full = t0 >= CHARGE_TIME;
-    if (kind === "add") this.shoot(full ? Op.MUL : Op.ADD);
+    if (t0 >= CHARGE_TIME + POWER_TIME && this.canPower(kind)) this.shoot(kind === "add" ? Op.POW : Op.ROOT);
+    else if (kind === "add") this.shoot(full ? Op.MUL : Op.ADD);
     else this.shoot(full ? Op.DIV : Op.SUB);
   }
 
@@ -184,8 +191,9 @@ export default class BaseLevelScene extends Phaser.Scene {
       if (this.charging[kind] !== null) this.charging[kind] += dt;
       const t0 = this.charging[kind];
       const ratio = t0 === null ? 0 : Math.min(1, t0 / CHARGE_TIME);
-      this.hud.setCharge(i, ratio);
-      this.chargeFx.set(kind, ratio);
+      const power = t0 === null || !this.canPower(kind) ? 0 : Phaser.Math.Clamp((t0 - CHARGE_TIME) / POWER_TIME, 0, 1);
+      this.hud.setCharge(i, ratio, power);
+      this.chargeFx.set(kind, ratio, power);
     });
   }
 

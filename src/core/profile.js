@@ -100,3 +100,15 @@ export function addOneMinuteResult(kills) {
   save();
   return isRecord;
 }
+
+/** fine di Geometria (modalita' di prova): vale chi prende piu' fasci, a parita' chi ci mette
+ *  meno tempo. Il record resta solo in questo browser */
+export function addGeometryResult(beams, time) {
+  const old = profile.records.geometry;
+  const isRecord = !old || beams > old.beams || (beams === old.beams && time < old.time);
+  if (isRecord) {
+    profile.records.geometry = { beams, time };
+    save();
+  }
+  return { isRecord, best: profile.records.geometry };
+}

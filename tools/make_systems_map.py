@@ -4,8 +4,8 @@ Stanza grande quanto lo schermo (640x360, la camera non scorre) nello stile dei 
 Freestyle e Letterale: prato chiaro fuori, prato scuro dentro, il bordo a scarpata di
 Freestyle_map.png (ritagliato a "9 fette": angoli fissi, lati ripetuti) e una radura di
 terra come il sentiero di Letterale_map.png sotto le equazioni, cosi' le formule nere si
-leggono bene. La radura e' disegnata qui (bordo a gradini, contorno scuro, ciuffi d'erba)
-con un seme fisso: rigenerando esce sempre uguale.
+leggono bene. La radura e' fatta con le tile vere del Mondo Z (tools/terrain.py), con un seme
+fisso: rigenerando esce sempre uguale.
 
     python tools/make_systems_map.py
 """
@@ -14,6 +14,8 @@ import random
 from pathlib import Path
 
 from PIL import Image
+
+import terrain
 
 ROOT = Path(__file__).resolve().parent.parent
 MAPS = ROOT / "assets" / "maps"
@@ -38,9 +40,8 @@ LEFT, RIGHT = (130, 200, 162, 216), (448, 200, 480, 216)
 BX, BY = 24, 14             # angolo in alto a sinistra dei pezzi (il bordo vero e' 7 px dentro)
 BOX_W, BOX_H = 592, 340     # stanza visibile: x 31..608, y 21..330
 
-# radura di terra: rettangolo dagli angoli smussati, bordo a gradini di 4 px
+# radura di terra
 CLEAR = (116, 52, 524, 214)  # x0, y0, x1, y1 (a sinistra lascia posto al contatore)
-STEP = 4
 SEED = 7
 
 
@@ -61,62 +62,6 @@ def tile_y(img, src, box, x, y0, y1):
         h = min(piece.height, y1 - y)
         img.paste(piece.crop((0, 0, piece.width, h)), (x, y))
         y += h
-
-
-def clearing_mask(rng):
-    """insieme dei pixel di terra: per ogni fascia di STEP px un rientro casuale dal bordo,
-    piu' grande verso gli angoli (angoli smussati)"""
-    x0, y0, x1, y1 = CLEAR
-    mask = set()
-    rows = list(range(y0, y1, STEP))
-    n = len(rows)
-    inset_l = inset_r = 0
-    for k, y in enumerate(rows):
-        corner = max(0, 4 - min(k, n - 1 - k)) * 6        # smussa i primi/ultimi 4 gradini
-        inset_l = max(0, min(12, inset_l + rng.choice((-STEP, 0, 0, STEP))))
-        inset_r = max(0, min(12, inset_r + rng.choice((-STEP, 0, 0, STEP))))
-        left = x0 + corner + inset_l
-        right = x1 - corner - inset_r
-        for yy in range(y, min(y + STEP, y1)):
-            for x in range(left, right):
-                mask.add((x, yy))
-    return mask
-
-
-def draw_clearing(img, rng):
-    px = img.load()
-    mask = clearing_mask(rng)
-    for (x, y) in mask:
-        px[x, y] = DIRT
-    near = lambda x, y: [(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
-    # contorno scuro sul prato, erba in ombra appena fuori, ombra della terra appena dentro
-    outline = {p for (x, y) in mask for p in near(x, y) if p not in mask}
-    for (x, y) in outline:
-        px[x, y] = OUTLINE
-    for (x, y) in outline:
-        for p in near(x, y):
-            if p not in mask and p not in outline and rng.random() < 0.7:
-                px[p] = GRASS_DARK
-    for (x, y) in mask:
-        if any(p in outline for p in near(x, y)) and rng.random() < 0.35:
-            px[x, y] = DIRT_DARK
-    # ciuffi d'erba sul bordo (una "v" di 3 px che sporge sulla terra)
-    edge = sorted(p for p in outline if (p[0] + 1, p[1]) in mask or (p[0], p[1] + 1) in mask)
-    for (x, y) in rng.sample(edge, 14):
-        for (tx, ty) in ((x, y - 1), (x - 1, y - 2), (x + 1, y - 2)):
-            if (tx, ty) not in mask:
-                px[tx, ty] = OUTLINE
-    # macchioline di terra scura (come in Letterale), lontane dal centro dove stanno le formule
-    x0, y0, x1, y1 = CLEAR
-    spots = 0
-    while spots < 9:
-        x, y = rng.randrange(x0 + 16, x1 - 20), rng.randrange(y0 + 12, y1 - 12)
-        if abs(x - W // 2) < 150 and abs(y - 130) < 60:
-            continue
-        if all((x + dx, y + dy) in mask for dx in range(3) for dy in range(2)):
-            for dx, dy in ((0, 0), (1, 0), (2, 0), (0, 1), (1, 1)):
-                px[x + dx, y + dy] = DIRT_DARK
-            spots += 1
 
 
 def draw_tufts(img, rng, area, count):
@@ -151,8 +96,12 @@ def main():
     # nell'angolo TR di Freestyle sporge il fondo di un cartello: via, sopra la scarpata e' prato
     img.paste(LIGHT, (BX + BOX_W - 32, BY, BX + BOX_W, BY + 6))
 
-    draw_clearing(img, rng)
-    draw_tufts(img, rng, (BX + 30, CLEAR[3] + 14, BX + BOX_W - 30, BY + BOX_H - 30), 22)
+    terrain.draw_patch(img, rng, CLEAR)
+    # chiazze lontane dal centro, dove stanno le formule
+    formulas = [(W // 2, (CLEAR[1] + CLEAR[3]) // 2, 150, 60)]
+    terrain.draw_spots(img, rng, CLEAR, 5, avoid=formulas)
+    terrain.draw_plants(img, rng, (BX + 30, BY + 40, BX + BOX_W - 30, BY + BOX_H - 30), 9)
+    draw_tufts(img, rng, (BX + 30, CLEAR[3] + 14, BX + BOX_W - 30, BY + BOX_H - 30), 12)
     img.save(MAPS / "Sistemi_map.png")
 
     # ostacoli: la scarpata in alto (con il varco per la porta, a sinistra: al centro in alto

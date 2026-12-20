@@ -1,4 +1,4 @@
-import { BLU, ROSSO, BULLET_SPEED, BULLET_RADIUS, Op } from "../config/settings.js";
+import { BLU, ROSSO, ORO, BULLET_SPEED, BULLET_RADIUS, Op } from "../config/settings.js";
 import { shadedBall } from "../core/utils.js";
 import { valueLabel } from "../ui/valueLabel.js";
 
@@ -10,7 +10,7 @@ const PULSE_MAX = 5;
 export const AURA = { ice: 0x96d7ff, electric: 0xffe65a, fire: 0xff8c28 };
 
 /** Pallina col numero sopra che va dritta verso il punto mirato (bullet.py).
- *  I colpi caricati (× e ÷) hanno un anello chiaro che pulsa.
+ *  I colpi caricati (× e ÷) hanno un anello chiaro che pulsa, potenza e radice dorato.
  *  opts.speed: velocita' (il Survivor la aumenta con le carte)
  *  opts.effects: { ice, electric, fire } livello delle carte se la pozione e' attiva, altrimenti 0
  *  opts.radius: raggio (piu' grosso durante la furia dell'arena online) */
@@ -19,8 +19,9 @@ export default class Bullet {
     this.scene = scene;
     this.op = op;
     this.value = value;
-    this.color = op === Op.ADD || op === Op.MUL ? BLU : ROSSO;
-    this.charged = op === Op.MUL || op === Op.DIV;
+    this.color = op === Op.ADD || op === Op.MUL || op === Op.POW ? BLU : ROSSO;
+    this.charged = op !== Op.ADD && op !== Op.SUB;
+    const ringColor = op === Op.POW || op === Op.ROOT ? ORO : 0xe6e6e6;
     this.effects = opts.effects || { ice: 0, electric: 0, fire: 0 };
     const fx = this.effects;
     // l'elettrico ha la precedenza sul fuoco, il fuoco sul ghiaccio
@@ -41,7 +42,7 @@ export default class Bullet {
     this.dirY = dy / len;
 
     this.pulseT = 0;
-    this.ring = this.charged ? scene.add.circle(x, y, r + PULSE_MIN, this.aura ?? 0xe6e6e6) : null;
+    this.ring = this.charged ? scene.add.circle(x, y, r + PULSE_MIN, this.aura ?? ringColor) : null;
     this.auraCircle = this.aura ? scene.add.circle(x, y, r + 3, this.aura) : null;
     // la texture dipende dal raggio: chiave diversa per i colpi non standard
     const base = this.color === BLU ? "ball_add" : "ball_sub";

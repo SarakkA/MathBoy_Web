@@ -22,6 +22,7 @@ from pathlib import Path
 from PIL import Image
 
 import make_systems_map as base
+import terrain
 
 ROOT = Path(__file__).resolve().parent.parent
 MAPS = ROOT / "assets" / "maps"
@@ -129,8 +130,9 @@ def main():
     img.paste(src.crop(base.BL), (BX, BY + BOX_H - 32))
     img.paste(src.crop(base.BR), (BX + BOX_W - 32, BY + BOX_H - 32))
     img.paste(base.LIGHT, (BX + BOX_W - 32, BY, BX + BOX_W, BY + 6))
-    base.CLEAR = CLEAR
-    base.draw_clearing(img, rng)
+    terrain.draw_patch(img, rng, CLEAR)
+    terrain.draw_spots(img, rng, CLEAR, 6)
+    terrain.draw_plants(img, rng, (BX + 30, BY + 40, BX + BOX_W - 30, BY + BOX_H - 30), 8)
     base.draw_tufts(img, rng, (BX + 30, BY + 40, BX + BOX_W - 30, CLEAR[1] - 8), 10)
     base.draw_tufts(img, rng, (BX + 30, CLEAR[3] + 10, BX + BOX_W - 30, BY + BOX_H - 30), 10)
 

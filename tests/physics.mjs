@@ -15,7 +15,7 @@ const { Op } = await import(`${SRC}config/settings.js`);
 let failed = 0;
 const check = (ok, msg) => { if (!ok) { failed++; console.log("ERRORE", msg); } };
 const eq = (got, want) => check(got === want, `atteso ${want}, ottenuto ${got}`);
-const OPS = Object.values(Op);
+const OPS = [Op.ADD, Op.SUB, Op.MUL, Op.DIV]; // potenza e radice sono solo di "Potenze e radici"
 const OPPOSITE = { [Op.ADD]: Op.SUB, [Op.SUB]: Op.ADD, [Op.MUL]: Op.DIV, [Op.DIV]: Op.MUL };
 const pick = (l) => l[Math.floor(Math.random() * l.length)];
 

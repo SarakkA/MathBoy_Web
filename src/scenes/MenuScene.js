@@ -27,6 +27,13 @@ const TEST_ROW = [
   { label: "web.mirror", scene: "Mirror" },
   { label: "web.training", scene: "Training" },
 ];
+// bottoni provvisori ai lati di Classifiche e Credits: idee da provare, da togliere o
+// spostare nelle righe sopra.
+const DRAFT_ROW = [
+  { label: "web.powers", scene: "Powers", x: 14, w: 104 },
+  { label: "web.geometry", scene: "Geometry", x: 126, w: 100 },
+  { label: "web.logs", scene: null, x: W - 86 - 130, w: 130 },
+];
 const TEST_W = 80;
 const TEST_H = 18;
 const TEST_SPACING_X = 8;
@@ -117,6 +124,7 @@ export default class MenuScene extends Phaser.Scene {
     this.extras = [
       ...EXTRA_ROW.map((m, i) => modeButton(m, x1 + i * (BTN_W + SPACING_X), START_Y + BTN_H + SPACING_Y, BTN_W, BTN_H)),
       ...TEST_ROW.map((m, i) => modeButton(m, x2 + i * (TEST_W + TEST_SPACING_X), TEST_Y, TEST_W, TEST_H, "gold10")),
+      ...DRAFT_ROW.map((m) => modeButton(m, m.x, H - BTN_H - 2, m.w, TEST_H, "gold10")),
     ];
 
     // in basso al centro: Classifiche (sempre aperte) e Credits

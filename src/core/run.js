@@ -186,6 +186,17 @@ export function newTrainingRun(skin = 0) {
   };
 }
 
+/** modalita' di prova Potenze e radici (solo web): come l'Allenamento, con la seconda carica
+ *  (+ poi × poi potenza, - poi ÷ poi radice) */
+export function newPowersRun(skin = 0) {
+  return { ...newTrainingRun(skin), mode: "powers", canPow: true, canRoot: true };
+}
+
+/** modalita' di prova Geometria (solo web): come l'Allenamento, coi proiettili x e y */
+export function newGeometryRun(skin = 0) {
+  return { ...newTrainingRun(skin), mode: "geometry", values: [1, 2, 3, 5, "x", "y"] };
+}
+
 /** partita online (game_manager.py data_DEV): proiettili 1, 2, 3, 5 e tutte le operazioni.
  *  In coop il ruolo toglie meta' delle armi: "add_mul" solo + e ×, "sub_div" solo - e ÷. */
 export function newNetRun(skin = 0, role = "all") {

@@ -12,6 +12,9 @@
 //   { t: "frac", num, den } frazione impilata; num e den sono stringhe ("3x", "2")
 //   { t: "sign", s: "-" }   meno davanti a un numero o a un termine (attaccato)
 //   { t: "op", s }          operatore tra termini (+, -, =), con spazio ai lati
+//   { t: "sup", s }         esponente
+//   { t: "root", index, body } radice; index e' una stringa ("" = quadrata), body sono pezzi
+//   { t: "pm" }             ± davanti a un numero
 //
 // Nessuna dipendenza da Phaser: si puo' provare anche da Node.
 
@@ -47,6 +50,13 @@ export function termTokens(coef, v, first) {
     out.push({ t: "op", s: coef.sign() < 0 ? "-" : "+" });
   }
   return out.concat(magnitudeTokens(coef, v));
+}
+
+/** potenza (x²) o radice (³√x) come si leggono sui bottoni di sparo */
+export function powerTokens(isPower, n) {
+  const x = { t: "text", s: "x" };
+  if (isPower) return [x, { t: "sup", s: String(n) }];
+  return [{ t: "root", index: n === 2 ? "" : String(n), body: [x] }];
 }
 
 /** a·x + b: prima la x poi il termine noto (come sympy), "0" se e' tutto nullo */

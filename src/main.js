@@ -14,6 +14,8 @@ import OneMinuteScene from "./scenes/OneMinuteScene.js";
 import SystemScene from "./scenes/SystemScene.js";
 import MirrorScene from "./scenes/MirrorScene.js";
 import TrainingScene from "./scenes/TrainingScene.js";
+import PowersScene from "./scenes/PowersScene.js";
+import GeometryScene from "./scenes/GeometryScene.js";
 import OnlineLobbyScene from "./scenes/OnlineLobbyScene.js";
 import VersusScene from "./scenes/VersusScene.js";
 import CoopScene from "./scenes/CoopScene.js";
@@ -40,7 +42,7 @@ window.game = new Phaser.Game({
     mouse: { preventDefaultWheel: true },
     activePointers: 3, // multitocco: joystick + bottone insieme
   },
-  scene: [BootScene, IntroScene, MenuScene, LevelScene, BossScene, SurvivorScene, ParametricScene, OneMinuteScene, SystemScene, MirrorScene, TrainingScene, OnlineLobbyScene, VersusScene, CoopScene, StatsScene, CreditsScene, RankScene,
+  scene: [BootScene, IntroScene, MenuScene, LevelScene, BossScene, SurvivorScene, ParametricScene, OneMinuteScene, SystemScene, MirrorScene, TrainingScene, PowersScene, GeometryScene, OnlineLobbyScene, VersusScene, CoopScene, StatsScene, CreditsScene, RankScene,
     PauseScene, // disegnata sopra la partita
     TransitionScene], // ultima: le transizioni coprono tutto
 });

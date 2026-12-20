@@ -1,4 +1,4 @@
-import { Op } from "../config/settings.js";
+import { BLU } from "../config/settings.js";
 
 // Scia dei proiettili, in tutte le modalita': pochi quadretti tenui che si restringono e svaniscono.
 // Ogni colpo ha un Graphics suo, appena sotto la pallina; quando il colpo sparisce la scia
@@ -37,7 +37,7 @@ export default class BulletTrails {
     let tr = this.trails.get(b);
     if (!tr) {
       // colore della pozione attiva, altrimenti quello dell'operazione
-      const color = b.aura ?? (b.op === Op.ADD || b.op === Op.MUL ? BRIGHT_BLUE : b.color);
+      const color = b.aura ?? (b.color === BLU ? BRIGHT_BLUE : b.color);
       tr = { g: this.scene.add.graphics(), parts: [], colors: [color, lighten(color, 0.55)], dist: 0 };
       this.trails.set(b, tr);
     }

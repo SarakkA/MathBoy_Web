@@ -1,4 +1,4 @@
-import { BLU, ROSSO, DEPTH, CHARGE_TIME } from "../config/settings.js";
+import { BLU, ROSSO, ORO, DEPTH, CHARGE_TIME } from "../config/settings.js";
 
 // Effetto della carica di × (blu) e ÷ (rosso) attorno al player:
 // - palline di energia che nascono su un ovale attorno a lui e vengono risucchiate verso
@@ -7,6 +7,8 @@ import { BLU, ROSSO, DEPTH, CHARGE_TIME } from "../config/settings.js";
 // - un nucleo luminoso che cresce con la carica;
 // - a carica completa un'onda d'urto discreta: lampo e ovale del colore dell'arma che si
 //   allarga e svanisce.
+// Dove c'e' la seconda carica (potenza e radice) il flusso riparte dorato, con una seconda
+// onda d'urto quando e' completa.
 // L'ovale (schiacciato in verticale, Y_SCALE) e' un cerchio visto in prospettiva sul
 // terreno, come l'ombra di rianimazione della coop.
 // L'effetto parte solo dopo DELAY s: un colpo + o - (click breve) non lo fa comparire.
@@ -45,10 +47,10 @@ export default class ChargeFx {
     this.scene = scene;
     this.getCenter = getCenter;
     this.gfx = scene.add.graphics().setDepth(DEPTH.worldFx - 20);
-    this.balls = [];   // { kind, a, d, v, size }
-    this.beams = [];   // { kind, a, t, pts, jt }
-    this.waves = [];   // { kind, t }
-    this.state = { add: { ratio: 0, acc: 0, beamAcc: 0, full: false }, sub: { ratio: 0, acc: 0, beamAcc: 0, full: false } };
+    this.balls = [];   // { kind, color, a, d, v, size }
+    this.beams = [];   // { kind, color, a, t, pts, jt }
+    this.waves = [];   // { color, t }
+    this.state = { add: { ratio: 0, power: 0, acc: 0, beamAcc: 0, full: false }, sub: { ratio: 0, power: 0, acc: 0, beamAcc: 0, full: false } };
     this.setFrame = -1;
     // si disegna da solo dopo l'update della scena: se in questo fotogramma nessuno ha
     // chiamato set (partita finita, schermata di upgrade...) la carica si spegne invece di
@@ -59,19 +61,22 @@ export default class ChargeFx {
 
   tick(time, delta) {
     if (this.setFrame !== this.scene.game.loop.frame) {
-      this.set("add", 0, false);
-      this.set("sub", 0, false);
+      this.set("add", 0, 0, false);
+      this.set("sub", 0, 0, false);
     }
     this.update(Math.min(delta / 1000, 0.05), this.getCenter());
   }
 
   /** ratio della carica: 0 = non in carica, 0..1 in carica, 1 = piena. Sotto START
-   *  (i primi DELAY s) l'effetto non c'e', poi la sua intensita' va da 0 a 1 */
-  set(kind, ratio, mark = true) {
+   *  (i primi DELAY s) l'effetto non c'e', poi la sua intensita' va da 0 a 1.
+   *  power: seconda carica (potenza / radice), 0..1 */
+  set(kind, ratio, power = 0, mark = true) {
     if (mark) this.setFrame = this.scene.game.loop.frame;
     ratio = ratio >= 1 ? 1 : ratio <= START ? 0 : (ratio - START) / (1 - START);
     const s = this.state[kind];
-    if (ratio >= 1 && !s.full && s.ratio > 0) this.waves.push({ kind, t: 0 });
+    if (ratio >= 1 && !s.full && s.ratio > 0) this.waves.push({ color: COLORS[kind], t: 0 });
+    if (power >= 1 && s.power < 1) this.waves.push({ color: ORO, t: 0 });
+    s.power = power;
     s.full = ratio >= 1;
     if (ratio <= 0 && s.ratio > 0) {
       // carica finita (sparato o annullato): via palline e fasci di quel colore
@@ -99,22 +104,25 @@ export default class ChargeFx {
       const s = this.state[kind];
       if (s.ratio <= 0) continue;
       // nuove palline e fasci, piu' fitti man mano che la carica sale
-      s.acc += dt * (s.full ? BALLS_FULL : lerp(BALLS_PER_S[0], BALLS_PER_S[1], s.ratio));
+      const color = s.power > 0 ? ORO : COLORS[kind];
+      const calm = s.full && (s.power <= 0 || s.power >= 1);
+      const level = s.power > 0 ? s.power : s.ratio;
+      s.acc += dt * (calm ? BALLS_FULL : lerp(BALLS_PER_S[0], BALLS_PER_S[1], level));
       while (s.acc >= 1) {
         s.acc -= 1;
-        this.balls.push({ kind, a: rand(0, Math.PI * 2), d: rand(SPAWN_R[0], SPAWN_R[1]), v: rand(10, 25), size: Math.random() < 0.3 ? 3 : 2 });
+        this.balls.push({ kind, color, a: rand(0, Math.PI * 2), d: rand(SPAWN_R[0], SPAWN_R[1]), v: rand(10, 25), size: Math.random() < 0.3 ? 3 : 2 });
       }
-      if (!s.full) {
-        s.beamAcc += dt * lerp(BEAMS_PER_S[0], BEAMS_PER_S[1], s.ratio);
+      if (!calm) {
+        s.beamAcc += dt * lerp(BEAMS_PER_S[0], BEAMS_PER_S[1], level);
         while (s.beamAcc >= 1) {
           s.beamAcc -= 1;
-          this.beams.push({ kind, a: rand(0, Math.PI * 2), t: 0, pts: null, jt: 0 });
+          this.beams.push({ kind, color, a: rand(0, Math.PI * 2), t: 0, pts: null, jt: 0 });
         }
       }
       // nucleo luminoso al centro
-      const core = lighten(COLORS[kind], 0.5);
+      const core = lighten(color, 0.5);
       const r = lerp(1, 3, s.ratio);
-      g.fillStyle(COLORS[kind], 0.12 + 0.12 * s.ratio).fillEllipse(cx, cy, (r + 3) * 2, (r + 3) * 2 * Y_SCALE);
+      g.fillStyle(color, 0.12 + 0.12 * s.ratio).fillEllipse(cx, cy, (r + 3) * 2, (r + 3) * 2 * Y_SCALE);
       g.fillStyle(core, 0.35 + 0.3 * s.ratio).fillEllipse(cx, cy, r * 2, Math.max(2, r * 2 * Y_SCALE));
     }
 
@@ -138,7 +146,7 @@ export default class ChargeFx {
       if (alpha <= 0) continue;
       // alone colorato largo e filo chiaro al centro: si vede anche sul prato
       const pts = b.pts.map((p) => [px(p.a, p.d) + 0.5, py(p.a, p.d) + 0.5]);
-      for (const [w, col, al] of [[3, COLORS[b.kind], 0.45 * alpha], [1, lighten(COLORS[b.kind], 0.75), alpha]]) {
+      for (const [w, col, al] of [[3, b.color, 0.45 * alpha], [1, lighten(b.color, 0.75), alpha]]) {
         g.lineStyle(w, col, al).beginPath();
         pts.forEach(([px, py], k) => (k === 0 ? g.moveTo(px, py) : g.lineTo(px, py)));
         g.strokePath();
@@ -152,7 +160,7 @@ export default class ChargeFx {
       b.d -= b.v * dt;
       const x = px(b.a, b.d);
       const y = py(b.a, b.d);
-      const col = COLORS[b.kind];
+      const col = b.color;
       const tail = Math.min(4, b.v * 0.05);
       g.lineStyle(1, lighten(col, 0.45), 0.6)
         .lineBetween(x + 0.5, y + 0.5, px(b.a, b.d + tail) + 0.5, py(b.a, b.d + tail) + 0.5);
@@ -172,7 +180,7 @@ export default class ChargeFx {
       const ease = 1 - (1 - k) * (1 - k);
       if (w.t < FLASH_TIME) g.fillStyle(0xffffff, 0.4 * (1 - w.t / FLASH_TIME)).fillEllipse(cx, cy, 12, 12 * Y_SCALE);
       const r = lerp(WAVE_R[0], WAVE_R[1], ease);
-      g.lineStyle(k < 0.4 ? 2 : 1, COLORS[w.kind], WAVE_ALPHA * (1 - k)).strokeEllipse(cx, cy, r * 2, r * 2 * Y_SCALE);
+      g.lineStyle(k < 0.4 ? 2 : 1, w.color, WAVE_ALPHA * (1 - k)).strokeEllipse(cx, cy, r * 2, r * 2 * Y_SCALE);
       g.lineStyle(1, 0xffffff, 0.3 * (1 - k)).strokeEllipse(cx, cy, r * 1.5, r * 1.5 * Y_SCALE);
     }
     this.waves = this.waves.filter((w) => w.t < WAVE_TIME);

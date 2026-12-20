@@ -11,7 +11,7 @@
 // - frazioni con numeratore e denominatore piu' piccoli, impilati attorno a una barra di 1 px
 //   che sta proprio sull'asse; numeratore e denominatore sono a loro volta righe di pezzi,
 //   quindi le frazioni si possono annidare (ogni livello usa un font piu' piccolo);
-// - esponenti piccoli, in alto a destra;
+// - esponenti piccoli, in alto a destra; radici con segno e barra fatti di rettangoli;
 // - operatori (+, -, =) con qualche pixel d'aria ai lati, il meno iniziale attaccato.
 //
 // L'allineamento usa le misure dell'inchiostro delle cifre (assets/fonts/metrics.json):
@@ -31,6 +31,8 @@ const DEFAULT_FONTS = ["trebuc16", "trebuc12", "trebuc10"];
 const GAP = 1;      // pixel tra le cifre di una frazione e la barra
 const OP_SPACE = 3; // aria ai lati di + - = (2 dentro le frazioni)
 const SIGN_SPACE = 1;
+const ROOT_HOOK = 4;   // px: gancio a sinistra del segno di radice
+const ROOT_RISE = 4;   // px: tratto che sale
 
 export default class MathText extends Phaser.GameObjects.Container {
   /** opzioni: color, intFont (testo sulla riga), fracFont (numeratore/denominatore) */
@@ -84,7 +86,7 @@ export default class MathText extends Phaser.GameObjects.Container {
     const color = it.color ?? this.color;
     const piece = it.kind === "text"
       ? this.scene.add.bitmapText(it.x + dx, Math.round(it.y + dy), it.font, it.s).setTint(color)
-      : this.scene.add.rectangle(it.x + dx, Math.round(it.y + dy), it.w, 1, color).setOrigin(0, 0);
+      : this.scene.add.rectangle(it.x + dx, Math.round(it.y + dy), it.w, it.h ?? 1, color).setOrigin(0, 0);
     this.add(piece.setScrollFactor(this.scrollFactorX, this.scrollFactorY));
   }
 
@@ -130,6 +132,41 @@ export default class MathText extends Phaser.GameObjects.Container {
         items.push({ kind: "text", font: sup, s: tok.s, x, y: -half - (sm.digitTop + sm.digitBottom) / 2 });
         x += this.measure(sup, tok.s);
         top = Math.min(top, -half - (sm.digitBottom - sm.digitTop) / 2);
+      } else if (tok.t === "pm") {
+        // i font non hanno il ±: un + alzato con una barra sotto
+        const w = this.measure(font, "+");
+        items.push({ kind: "text", font, s: "+", x, y: textY - 2 });
+        items.push({ kind: "bar", x: x + 1, y: Math.round(half) - 1, w: w - 2 });
+        x += w + SIGN_SPACE;
+      } else if (tok.t === "root") {
+        const body = this.layout(tok.body, depth);
+        const up = Math.floor(body.top) - 3;             // y della barra
+        const down = Math.ceil(body.bottom);
+        const mid = Math.round(down - Math.min(6, (down - up) / 2));
+        if (tok.index) {
+          // indice sopra il gancio, appena sovrapposto
+          const f = this.font(2);
+          const fm = this.metrics(f);
+          if (items.length) x += 2;                      // 5³√x: il 5 non e' l'indice
+          items.push({ kind: "text", font: f, s: tok.index, x, y: mid - 2 - fm.digitBottom });
+          top = Math.min(top, mid - 2 - fm.digitBottom + fm.digitTop);
+          x += Math.max(0, this.measure(f, tok.index) - ROOT_HOOK + 3);
+        }
+        const bar = (bx, by, w, h) => items.push({ kind: "bar", x: bx, y: by, w, h });
+        bar(x, mid, 2, 1);                               // gancio che scende
+        bar(x + 1, mid, 2, Math.ceil((down - mid) / 2));
+        bar(x + 2, mid + Math.floor((down - mid) / 2), 2, down - mid - Math.floor((down - mid) / 2));
+        const rows = down - up;                          // tratto che sale, a gradini
+        for (let k = 0; k < ROOT_RISE; k++) {
+          const y0 = down - Math.round(((k + 1) * rows) / ROOT_RISE);
+          bar(x + ROOT_HOOK + k, y0, 1, down - Math.round((k * rows) / ROOT_RISE) - y0);
+        }
+        const bx = x + ROOT_HOOK + ROOT_RISE;
+        bar(bx - 1, up, body.width + 3, 1);
+        for (const it of body.items) items.push({ ...it, x: it.x + bx + 1 });
+        top = Math.min(top, up);
+        bottom = Math.max(bottom, body.bottom);
+        x = bx + body.width + 3;
       } else if (tok.t === "frac") {
         const num = this.layout(tok.num, depth + 1);
         const den = this.layout(tok.den, depth + 1);

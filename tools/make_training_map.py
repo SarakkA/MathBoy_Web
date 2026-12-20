@@ -24,6 +24,7 @@ from pathlib import Path
 from PIL import Image
 
 import make_systems_map as base
+import terrain
 from make_mirror_map import draw_pool, P_INSET
 from make_versus_map import SPRITE, OBJ, FEN, fence_image, solid_box, load
 
@@ -38,8 +39,6 @@ SEED = 23
 # colori
 LIGHT = base.LIGHT                 # prato chiaro (fuori dalla stanza e zona equazioni)
 GRASS = base.GRASS                 # prato scuro dei corridoi
-GRASS_DARK = base.GRASS_DARK
-OUTLINE = base.OUTLINE
 LIGHT_SHADE = (52, 123, 44)        # ombra del prato chiaro (quella delle siepi di ZX_1)
 DIRT, DIRT_DARK = base.DIRT, base.DIRT_DARK
 SAND = (214, 186, 132)
@@ -75,47 +74,6 @@ SPAWNS = {
     "sys2": [(242, 500), (242, 604)],
     "sys3": [(POOL[0] + POOL[2] // 2, POOL[1] + POOL[3] // 2)],
 }
-
-
-def patch_mask(rng, rect, wobble=12, corner_steps=4, corner=6, step=4):
-    """macchia dal bordo a gradini (come la radura dei Sistemi) dentro rect"""
-    x0, y0, x1, y1 = rect
-    mask = set()
-    rows = list(range(y0, y1, step))
-    n = len(rows)
-    il = ir = 0
-    for k, y in enumerate(rows):
-        c = max(0, corner_steps - min(k, n - 1 - k)) * corner
-        il = max(0, min(wobble, il + rng.choice((-step, 0, 0, step))))
-        ir = max(0, min(wobble, ir + rng.choice((-step, 0, 0, step))))
-        for yy in range(y, min(y + step, y1)):
-            for x in range(x0 + c + il, x1 - c - ir):
-                mask.add((x, yy))
-    return mask
-
-
-def draw_patch(img, rng, mask, fill, shade, outer=GRASS_DARK, tufts=10):
-    """riempie la macchia: contorno scuro, erba in ombra appena fuori, ombra appena dentro,
-    ciuffi che sporgono dal bordo"""
-    px = img.load()
-    for p in mask:
-        px[p] = fill
-    near = lambda x, y: [(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
-    outline = {p for (x, y) in mask for p in near(x, y) if p not in mask}
-    for p in outline:
-        px[p] = OUTLINE
-    for (x, y) in outline:
-        for p in near(x, y):
-            if p not in mask and p not in outline and rng.random() < 0.7:
-                px[p] = outer
-    for (x, y) in mask:
-        if any(p in outline for p in near(x, y)) and rng.random() < 0.35:
-            px[x, y] = shade
-    edge = sorted(p for p in outline if (p[0] + 1, p[1]) in mask or (p[0], p[1] + 1) in mask)
-    for (x, y) in rng.sample(edge, min(tufts, len(edge))):
-        for (tx, ty) in ((x, y - 1), (x - 1, y - 2), (x + 1, y - 2)):
-            if (tx, ty) not in mask:
-                px[tx, ty] = OUTLINE
 
 
 def sprinkle(img, rng, mask, count, avoid, paint):
@@ -192,29 +150,28 @@ def main():
              + [(x, y, 110, 40) for (x, y) in SPAWNS["sys2"]])
 
     # --- le quattro zone ---
-    eq_mask = patch_mask(rng, (58, 46, CX - HALL - 10, CY - HALL - 8))
-    draw_patch(img, rng, eq_mask, LIGHT, LIGHT_SHADE, tufts=16)
+    eq_mask = terrain.draw_patch(img, rng, (58, 46, CX - HALL - 10, CY - HALL - 8), LIGHT, LIGHT_SHADE)
     sprinkle(img, rng, eq_mask, 46, avoid, flower)
 
-    num_mask = patch_mask(rng, (CX + HALL + 10, 46, 896, CY - HALL - 8))
-    draw_patch(img, rng, num_mask, DIRT, DIRT_DARK, tufts=14)
-    sprinkle(img, rng, num_mask, 14, avoid, spot(DIRT_DARK))
+    num_zone = (CX + HALL + 10, 46, 896, CY - HALL - 8)
+    terrain.draw_patch(img, rng, num_zone)
+    terrain.draw_spots(img, rng, num_zone, 9, avoid=avoid)
 
-    sand_mask = patch_mask(rng, (58, CY + HALL + 10, CX - HALL - 10, 662))
-    draw_patch(img, rng, sand_mask, SAND, SAND_DARK, tufts=12)
-    sprinkle(img, rng, sand_mask, 16, avoid, spot(SAND_DARK))
+    sand_zone = (58, CY + HALL + 10, CX - HALL - 10, 662)
+    sand_mask = terrain.draw_patch(img, rng, sand_zone, SAND, SAND_DARK)
+    terrain.draw_spots(img, rng, sand_zone, 7, SAND, SAND_DARK, avoid)
     sprinkle(img, rng, sand_mask, 10, avoid, spot(PEBBLE, ((0, 0), (1, 0), (0, 1))))
 
     # piazzetta di terra all'incrocio dei corridoi
-    hub = patch_mask(rng, (CX - 38, CY - 32, CX + 38, CY + 32), wobble=4, corner_steps=4, corner=4)
-    draw_patch(img, rng, hub, DIRT, DIRT_DARK, tufts=6)
+    terrain.draw_patch(img, rng, (CX - 43, CY - 35, CX + 43, CY + 35), corner=1, wobble=0)
 
     # stagno dei sistemi 3x3
     px_, py_, pw, ph = POOL
     draw_pool(img, src, px_, py_, pw, ph)
 
     # ciuffi d'erba sui corridoi e attorno allo stagno (draw_tufts li mette solo sul prato scuro)
-    base.draw_tufts(img, rng, (BX + 30, BY + 40, BX + BOX_W - 30, BY + BOX_H - 30), 70)
+    terrain.draw_plants(img, rng, (BX + 30, BY + 40, BX + BOX_W - 30, BY + BOX_H - 30), 16)
+    base.draw_tufts(img, rng, (BX + 30, BY + 40, BX + BOX_W - 30, BY + BOX_H - 30), 45)
 
     # --- ostacoli: bordo (con il varco della porta) ---
     door_x, door_y = DOOR
