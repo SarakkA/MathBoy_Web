@@ -1,5 +1,6 @@
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from "./config/settings.js";
 import { keepGameFitted } from "./core/viewport.js";
+import { applyVolume } from "./core/audio.js";
 import BootScene from "./scenes/BootScene.js";
 import IntroScene from "./scenes/IntroScene.js";
 import MenuScene from "./scenes/MenuScene.js";
@@ -49,3 +50,5 @@ window.game = new Phaser.Game({
 
 // riadatta il canvas a rotazioni, riduzione a icona, schermo intero e barre del browser
 keepGameFitted(window.game);
+// volume scelto nelle impostazioni del menu (parte da zero)
+applyVolume(window.game);

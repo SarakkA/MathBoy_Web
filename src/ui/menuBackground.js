@@ -75,6 +75,21 @@ export class MenuButton {
     [this.shadow, this.face, this.textShadow, this.text].forEach((o) => o.destroy());
   }
 
+  /** sposta il bottone (la faccia segue rect al prossimo update) */
+  moveTo(x, y) {
+    const { width: w, height: h } = this.rect;
+    this.rect.x = x;
+    this.rect.y = y;
+    this.text.setPosition(x + w / 2, y + h / 2);
+    this.textShadow.setPosition(x + w / 2 + 1, y + h / 2 + 1);
+    return this;
+  }
+
+  setAlpha(a) {
+    [this.shadow, this.face, this.textShadow, this.text].forEach((o) => o.setAlpha(a));
+    return this;
+  }
+
   /** nascosto non risponde nemmeno ai click (contains e' falso) */
   setVisible(v) {
     this.visible = v;

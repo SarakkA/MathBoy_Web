@@ -1,11 +1,13 @@
 import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H } from "../config/settings.js";
 import { WORLDS, STORY_ROW } from "../config/worlds.js";
 import { SKINS } from "../config/skins.js";
-import { t, LANGS, getLanguage, setLanguage } from "../core/i18n.js";
+import { t, setLanguage } from "../core/i18n.js";
 import { getProfile, isUnlocked, setPlayer, unlockAll } from "../core/profile.js";
 import { newRun } from "../core/run.js";
 import { shadowText } from "../core/utils.js";
 import MenuBackground, { MenuButton } from "../ui/menuBackground.js";
+import ExtraCarousel from "../ui/extraMenus.js";
+import SettingsPanel, { makeGearTexture } from "../ui/SettingsPanel.js";
 import { changeScene } from "../ui/transitions.js";
 
 const BTN_W = 80;
@@ -13,31 +15,7 @@ const BTN_H = 30;
 const SPACING_X = 20;
 const SPACING_Y = 40;
 const START_Y = H / 2;
-// riga EXTRA: le modalita' principali, bottoni grandi.
-// scene = scena gia' portata sul web, null = ancora da fare
-const EXTRA_ROW = [
-  { label: "Survivor", scene: "Survivor" },
-  { label: "MultiPlayer", scene: "MP" },     // apre la scelta Sfida / Coop online
-  { label: "menu.btn.systems", scene: "Systems" },
-];
-// sotto: le modalita' in prova, bottoni piccoli
-const TEST_ROW = [
-  { label: "menu.btn.one_minute", scene: "OneMinute" },
-  { label: "menu.btn.literal", scene: "Parametric" },
-  { label: "web.mirror", scene: "Mirror" },
-  { label: "web.training", scene: "Training" },
-];
-// bottoni provvisori ai lati di Classifiche e Credits: idee da provare, da togliere o
-// spostare nelle righe sopra.
-const DRAFT_ROW = [
-  { label: "web.powers", scene: "Powers", x: 14, w: 104 },
-  { label: "web.geometry", scene: "Geometry", x: 126, w: 100 },
-  { label: "web.logs", scene: null, x: W - 86 - 130, w: 130 },
-];
-const TEST_W = 80;
-const TEST_H = 18;
-const TEST_SPACING_X = 8;
-const TEST_Y = START_Y + BTN_H + SPACING_Y + BTN_H + 8;
+const EXTRA_Y = START_Y + BTN_H + SPACING_Y;
 // personaggio in alto a sinistra che guarda il mouse (menu_state.py animate_skin)
 // multiplayer online: la coop si spegne qui se serve
 const COOP_READY = true;
@@ -53,6 +31,9 @@ export default class MenuScene extends Phaser.Scene {
 
   init(data) {
     this.justUnlocked = Boolean(data?.unlocked);
+    // cambiando lingua il menu si ricarica: le impostazioni restano aperte
+    this.reopenSettings = Boolean(data?.settings);
+    if (data) delete data.settings;
     // Phaser tiene i dati dell'ultimo avvio se la scena riparte senza: va letto una volta sola
     if (data) delete data.unlocked;
   }
@@ -78,13 +59,14 @@ export default class MenuScene extends Phaser.Scene {
     this.add.image(18, 50, "coin", 0).setOrigin(0, 0.5);
     shadowText(this, 37, 52, "gold12", String(profile.totalScore)).setOrigin(0, 0.5);
 
-    // bandierina della lingua in alto a destra: cambia lingua e ricarica il menu
-    this.flag = this.add.image(W - 14, 12, `flag_${getLanguage()}`).setOrigin(0.5);
-    this.flagRect = new Phaser.Geom.Rectangle(W - 26, 2, 24, 20);
+    // ingranaggio in alto a destra: impostazioni (lingua, volume)
+    makeGearTexture(this);
+    this.gear = this.add.image(W - 14, 13, "gear").setOrigin(0.5);
+    this.gearRect = new Phaser.Geom.Rectangle(W - 30, 0, 30, 28);
+    this.settings = null;
 
     // titoli delle sezioni
     shadowText(this, W / 2, START_Y - 10, "gold12", t("menu.story")).setOrigin(0.5, 1);
-    shadowText(this, W / 2, START_Y + BTN_H + SPACING_Y - 10, "gold12", t("menu.extra")).setOrigin(0.5, 1);
 
     // riga STORIA, collegata da linee (blu se entrambi i mondi sono giocabili)
     const rowX = (n, gap = SPACING_X) => W / 2 - (n * BTN_W + (n - 1) * gap) / 2;
@@ -107,25 +89,17 @@ export default class MenuScene extends Phaser.Scene {
       lines.lineStyle(3, a.active && b.active ? 0x6464c8 : 0x505050, 1).lineBetween(a.rect.centerX, y, b.rect.centerX, y);
     }
 
-    // riga EXTRA (grandi) e modalita' in prova (piccole): si sbloccano finendo la storia
-    // (mondo Equazioni)
-    const extraOpen = isUnlocked("EXTRA");
-    const modeButton = (m, x, y, w, h, font) => {
-      const btn = new MenuButton(this, x, y, w, h, t(m.label), {
-        active: Boolean(m.scene) && extraOpen,
-        onClick: () => this.startMode(m.scene),
-        font,
-      });
-      btn.locked = Boolean(m.scene) && !btn.active;
-      return btn;
-    };
-    const x1 = rowX(EXTRA_ROW.length);
-    const x2 = W / 2 - (TEST_ROW.length * TEST_W + (TEST_ROW.length - 1) * TEST_SPACING_X) / 2;
-    this.extras = [
-      ...EXTRA_ROW.map((m, i) => modeButton(m, x1 + i * (BTN_W + SPACING_X), START_Y + BTN_H + SPACING_Y, BTN_W, BTN_H)),
-      ...TEST_ROW.map((m, i) => modeButton(m, x2 + i * (TEST_W + TEST_SPACING_X), TEST_Y, TEST_W, TEST_H, "gold10")),
-      ...DRAFT_ROW.map((m) => modeButton(m, m.x, H - BTN_H - 2, m.w, TEST_H, "gold10")),
-    ];
+    // riquadro EXTRA: si sblocca finendo la storia (mondo Equazioni)
+    shadowText(this, W / 2, EXTRA_Y - 10, "gold12", t("menu.extra")).setOrigin(0.5, 1);
+    this.extraUi = new ExtraCarousel(this, EXTRA_Y, {
+      extraOpen: isUnlocked("EXTRA"),
+      onPick: (m) => this.startMode(m.scene),
+      onError: (text) => this.showError(text),
+    });
+    const free = () => !this.leaving && !this.mpPanel && !this.settings;
+    this.input.keyboard.on("keydown-LEFT", () => { if (free()) this.extraUi.key(-1); });
+    this.input.keyboard.on("keydown-RIGHT", () => { if (free()) this.extraUi.key(1); });
+    this.input.keyboard.on("keydown-ESC", () => { if (this.settings) this.closeSettings(); });
 
     // in basso al centro: Classifiche (sempre aperte) e Credits
     // (sul desktop accanto c'e' Esci, che nel browser non serve)
@@ -138,7 +112,7 @@ export default class MenuScene extends Phaser.Scene {
     });
 
     // messaggi (mondo bloccato, in arrivo...) tra le modalita' in prova e i bottoni in basso
-    this.error = this.add.bitmapText(W / 2, (TEST_Y + TEST_H + bottomY) / 2 + 1, "gold12", "").setOrigin(0.5).setTint(0xff4040);
+    this.error = this.add.bitmapText(W / 2, bottomY - 11, "gold12", "").setOrigin(0.5).setTint(0xff4040);
     this.errorTimer = 0;
 
     // tenere premuto per 2 secondi il titolo "MathBoy" (anche col dito) o il tasto T sblocca
@@ -156,6 +130,28 @@ export default class MenuScene extends Phaser.Scene {
     this.input.keyboard.on("keydown", () => { this.isTouch = false; });
     this.input.on("pointerdown", (p) => this.onPointer(p));
     this.isTouch = this.registry.get("inputMode") === "touch";
+    if (this.reopenSettings) this.openSettings(false);
+  }
+
+  openSettings(animate = true) {
+    if (animate) {
+      this.blip.play();
+      this.tweens.add({ targets: this.gear, angle: this.gear.angle + 45, duration: 250, ease: "Back.Out" });
+    }
+    this.settings = new SettingsPanel(this, {
+      onLanguage: (code) => {
+        setLanguage(code);
+        this.blip.play();
+        this.scene.restart({ settings: true });
+      },
+      onClose: () => this.closeSettings(),
+    });
+  }
+
+  closeSettings() {
+    this.blip.play();
+    this.settings.destroy();
+    this.settings = null;
   }
 
   onPointer(p) {
@@ -168,15 +164,16 @@ export default class MenuScene extends Phaser.Scene {
       else if (b) this.showError(t("web.coming_soon"));
       return;
     }
+    if (this.settings) {
+      this.settings.handlePointer(p);
+      return;
+    }
     if (this.titleRect().contains(p.x, p.y)) {
       this.titleHold = 0;
       return;
     }
-    if (this.flagRect.contains(p.x, p.y)) {
-      const next = LANGS[(LANGS.indexOf(getLanguage()) + 1) % LANGS.length];
-      setLanguage(next);
-      this.blip.play();
-      this.scene.restart();
+    if (this.gearRect.contains(p.x, p.y)) {
+      this.openSettings();
       return;
     }
     if (this.skinRect.contains(p.x, p.y)) {
@@ -192,12 +189,7 @@ export default class MenuScene extends Phaser.Scene {
       else this.showError(t("web.locked_world"));
       return;
     }
-    for (const b of this.extras) {
-      if (!b.contains(p.x, p.y)) continue;
-      if (b.active) b.onClick();
-      else this.showError(t(b.locked ? "web.locked_extra" : "web.in_progress"));
-      return;
-    }
+    if (this.extraUi.handlePointer(p)) return;
     if (this.rankBtn.contains(p.x, p.y)) this.rankBtn.onClick();
     if (this.creditsBtn.contains(p.x, p.y)) this.creditsBtn.onClick();
   }
@@ -292,7 +284,13 @@ export default class MenuScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.05);
     this.bg.update(dt);
     const pointer = this.input.activePointer;
-    for (const b of [...this.buttons, ...this.extras, this.rankBtn, this.creditsBtn]) b.update(dt, pointer, this.isTouch && !this.mpPanel);
+    const blocked = this.isTouch || Boolean(this.mpPanel || this.settings);
+    for (const b of [...this.buttons, this.rankBtn, this.creditsBtn]) b.update(dt, pointer, blocked);
+    this.extraUi.update(dt, pointer, blocked);
+    if (this.settings) this.settings.update(dt, pointer, this.isTouch);
+    const gearHover = !blocked && this.gearRect.contains(pointer.x, pointer.y);
+    if (gearHover) this.gear.setTint(0xffe680);
+    else this.gear.clearTint();
     if (this.mpPanel) this.mpPanel.buttons.forEach((b) => b.update(dt, pointer, this.isTouch));
 
     if (this.errorTimer > 0) {

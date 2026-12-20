@@ -54,7 +54,9 @@ Si gioca su https://sarakka.github.io/MathBoy_Web/.
 
 I controlli touch compaiono al primo tocco e spariscono appena usi tastiera o mouse (`src/core/input.js`).
 
-**Lingua:** si cambia toccando la bandierina nel menu, oppure con `?lang=en` nell'indirizzo (anche `es`, `fr`, `de`).
+**Impostazioni:** l'ingranaggio in alto a destra del menu apre lingua e volume (`src/ui/SettingsPanel.js`). Il volume parte da zero ed è ricordato nel browser (`src/core/audio.js`); la lingua si sceglie anche con `?lang=en` nell'indirizzo (anche `es`, `fr`, `de`).
+
+**Modalità extra:** nel menu una alla volta, con le frecce o con ← → (`src/ui/extraMenus.js`, elenco `MODES`).
 
 **Salvataggi:** nome, personaggio, mondi sbloccati, monete totali e livello record del Survivor restano salvati nel browser (`src/core/profile.js`). Con `?unlock=all` nell'indirizzo si sbloccano tutti i mondi, comodo per i test.
 
