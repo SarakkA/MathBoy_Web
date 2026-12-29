@@ -2,10 +2,12 @@ import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H } from "../config/settings.js";
 import { WORLDS } from "../config/worlds.js";
 import { SURVIVOR } from "../config/survivor.js";
 import { SKINS } from "../config/skins.js";
+import { mySkin } from "../core/outfit.js";
 import { t } from "../core/i18n.js";
 import { formatDuration } from "../core/utils.js";
 import { computeAccuracy, computeGrade } from "../core/grade.js";
 import { completeWorld, addSurvivorResult, addParametricResult, addOneMinuteResult, getProfile } from "../core/profile.js";
+import { ONLINE, hasFeedback, openFeedback } from "../config/edition.js";
 import { sendScore, getPosition, MODE, LOCAL_TEST } from "../net/leaderboard.js";
 import { newRun } from "../core/run.js";
 import { changeScene } from "../ui/transitions.js";
@@ -101,6 +103,8 @@ export default class StatsScene extends Phaser.Scene {
 
     this.floaters = new Floaters(this);
     const r = this.buildResult(this.data_);
+    // versione itch: niente posizione, avvisi e bottone della classifica
+    if (!ONLINE) { r.ranking = null; r.rankNote = null; }
     this.result = r;
 
     // --- titolo e sottotitolo ---
@@ -210,6 +214,9 @@ export default class StatsScene extends Phaser.Scene {
     } else {
       this.buttons.push(new MenuButton(this, W / 2 - 55, by, 110, 30, "menu", { onClick: () => this.leave("Menu") }));
     }
+    if (hasFeedback()) {
+      this.buttons.push(new MenuButton(this, W - 96, by, 86, 30, t("web.feedback"), { onClick: () => openFeedback(this) }));
+    }
     this.buttonsOn = false;
     this.setButtonsAlpha(0);
 
@@ -232,7 +239,7 @@ export default class StatsScene extends Phaser.Scene {
     this.hero = null;
     this.hopT = null;                              // s dall'inizio del salto, null = a terra
     if (!r.players) {
-      this.skin = SKINS[getProfile().skin] || SKINS[0];
+      this.skin = mySkin(this);
       const [texture] = this.skin.anims.idle_down;
       this.heroX = W / 2 - 160;
       this.heroGround = H - 18;                      // piedi
@@ -327,7 +334,7 @@ export default class StatsScene extends Phaser.Scene {
       r.ranking = { mode: MODE.SURVIVOR, field: "level", value: d.level };
       // in classifica solo le partite di almeno SURVIVOR.minRankedSeconds
       if (d.runTime >= SURVIVOR.minRankedSeconds) {
-        this.submit(MODE.SURVIVOR, { level: d.level, seconds: Math.floor(d.runTime), kills: d.kills ?? 0 });
+        this.submit(MODE.SURVIVOR, { level: d.level, seconds: Math.floor(d.runTime), kills: d.kills ?? 0 }, r.ranking);
       } else {
         r.rankNote = t("web.rank_too_short", { v: formatDuration(SURVIVOR.minRankedSeconds) });
       }
@@ -360,7 +367,7 @@ export default class StatsScene extends Phaser.Scene {
         { render: (v) => t("stats.time", { v: formatDuration(v ?? 0) }), value: Math.floor(d.runTime) },
       ];
       r.ranking = { mode: MODE.PARAMETRIC, field: "coins", value: d.score };
-      this.submit(MODE.PARAMETRIC, { coins: d.score, seconds: Math.floor(d.runTime) });
+      this.submit(MODE.PARAMETRIC, { coins: d.score, seconds: Math.floor(d.runTime) }, r.ranking);
     } else if (d.mode === "systems") {
       const done = d.solved >= d.total;
       const seconds = Math.floor(d.runTime);
@@ -373,7 +380,7 @@ export default class StatsScene extends Phaser.Scene {
       // classifica per tempo: solo le partite finite (una persa a meta' sarebbe "piu' veloce")
       if (done) {
         r.ranking = { mode: MODE.SYSTEMS, field: "seconds", value: seconds, dir: "ASCENDING" };
-        this.submit(MODE.SYSTEMS, { seconds });
+        this.submit(MODE.SYSTEMS, { seconds }, r.ranking);
       }
     } else if (d.mode === "mirror" || d.mode === "physics") {
       // vittoria (coriandoli e classifica per tempo) o sconfitta (niente festa, riprova).
@@ -391,7 +398,7 @@ export default class StatsScene extends Phaser.Scene {
         ];
         if (!d.practice) {
           r.ranking = { mode, field: "seconds", value: seconds, dir: "ASCENDING" };
-          this.submit(mode, { seconds });
+          this.submit(mode, { seconds }, r.ranking);
         }
       } else {
         r.title = t("web.mirror_lose");
@@ -426,7 +433,7 @@ export default class StatsScene extends Phaser.Scene {
         { render: num("web.best"), value: getProfile().records.oneMinute, tint: 0xb4c8ff },
       ];
       r.ranking = { mode: MODE.ONE_MINUTE, field: "kills", value: d.kills };
-      this.submit(MODE.ONE_MINUTE, { kills: d.kills });
+      this.submit(MODE.ONE_MINUTE, { kills: d.kills }, r.ranking);
     } else {
       const run = d.run;
       const world = WORLDS[run.world];
@@ -450,7 +457,7 @@ export default class StatsScene extends Phaser.Scene {
       r.grade = computeGrade(run);
       // per voto, a pari voto chi ha fatto prima (come RankScene)
       r.ranking = { mode: MODE[run.world], field: "grade", value: r.grade, then: ["seconds", "ASCENDING", seconds] };
-      this.submit(MODE[run.world], { seconds, coins: run.score, accuracy, grade: r.grade });
+      this.submit(MODE[run.world], { seconds, coins: run.score, accuracy, grade: r.grade }, r.ranking);
     }
     return r;
   }
@@ -551,7 +558,7 @@ export default class StatsScene extends Phaser.Scene {
     this.vsText = r.vs ? this.shadowed(W / 2, (MP_LABEL_Y + MP_NUM_Y) / 2, "gold24", "VS", 0xff6a3a).setAlpha(0) : null;
 
     r.players.forEach((p, i) => {
-      const skin = SKINS[p.skin] || SKINS[0];
+      const skin = p.isMe ? mySkin(this, p.skin) : SKINS[p.skin] || SKINS[0];
       const [texture] = skin.anims.idle_down;
       // anello dorato sotto i piedi del vincitore
       const glow = this.add.ellipse(p.x, MP_FEET, 64, 18, 0xffd700, 0.16).setStrokeStyle(2, 0xffe066, 0.9).setAlpha(0);
@@ -587,10 +594,11 @@ export default class StatsScene extends Phaser.Scene {
   }
 
   /** punteggio alla classifica online, una volta sola per partita */
-  submit(mode, stats) {
+  submit(mode, stats, ranking) {
     if (this.data_.submitted) return;
     this.data_.submitted = true;
-    sendScore(getProfile().name, mode, stats);
+    // r.ranking e' gia' pronto: serve a non inviare un risultato peggiore del proprio record
+    sendScore(getProfile().name, mode, stats, { ranking });
   }
 
   /** coop: un documento per squadra, con i due nomi (in ordine alfabetico: name e mate).
@@ -605,17 +613,17 @@ export default class StatsScene extends Phaser.Scene {
     const wipes = d.wipes ?? 0;
     const revives = d.revives ?? 0;
     const [name, mate] = d.players.map((p) => String(p.name || "?").slice(0, 16)).sort();
-    r.ranking = { mode: MODE.COOP, field: "teamKills", value: teamKills };
+    r.ranking = { mode: MODE.COOP, field: "teamKills", value: teamKills, player: { name, mate } };
     if (this.data_.submitted) return;
     this.data_.submitted = true;
     const id = `coop_${hashText(`${name}\n${mate}`)}_${teamKills}_${wipes}_${revives}`;
-    sendScore(name, MODE.COOP, { mate, teamKills, wipes, revives }, { id });
+    sendScore(name, MODE.COOP, { mate, teamKills, wipes, revives }, { id, ranking: r.ranking });
   }
 
-  /** posizione in classifica: conta i punteggi strettamente migliori, quindi non serve
-   *  aspettare l'invio (il proprio punteggio non conta comunque) */
-  async loadPosition({ mode, field, value, dir, then }) {
-    const pos = await getPosition(mode, field, value, dir, then);
+  /** posizione in classifica: conta i giocatori con un record strettamente migliore, quindi
+   *  non serve aspettare l'invio */
+  async loadPosition({ mode, field, value, dir, then, player = { name: getProfile().name } }) {
+    const pos = await getPosition(mode, field, value, dir, then, player);
     if (!this.sys.isActive()) return;
     this.position = pos;
     if (pos) this.positionText.setText(t("web.rank_position", { v: pos }));

@@ -20,6 +20,7 @@ Non c'è nessun build step e nessuna dipendenza da installare: sono moduli JavaS
 - **Arena online** (solo web): versus tutti contro tutti fino a 5 giocatori sulla mappa del multiplayer, 5 minuti. Il primo entrato (l'host) preme START quando ci sono almeno 3 giocatori; a 5 parte da sola. Classifica finale per kill, a parità meno morti;
 - **classifiche online**, le stesse del gioco desktop (Firestore): campagna (con precisione e voto; ordinata per voto, a pari voto per tempo), Survivor, Parametrico e 1 Minuto inviano il punteggio a fine partita. Solo web: **Sistemi** e **Specchio** (per tempo, solo partite finite) e **Coop** (per squadra: kill di squadra, rianimazioni, ace);
 - **schermata di fine partita** animata: le statistiche compaiono una alla volta e i numeri contano fino al valore, timbro del voto, record, posizione in classifica e bottone per aprire la classifica della modalità;
+- **mercato** (solo web): si apre dal soldino in alto a sinistra nel menu e si spendono le monete raccolte in skin: capelli e vestiti, che si combinano, e completi speciali, validi per tutti e tre i personaggi. Colori e prezzi in `assets/skins/palettes.json`, zone da ricolorare da `tools/make_skins.py`, texture create al volo (`src/core/outfit.js`, `src/ui/ShopPanel.js`, test: `node tests/shop.mjs`). In locale `?coins=500` regala le monete per provarlo. Online gli altri giocatori vedono ancora i colori di sempre;
 - pagina dei **crediti**.
 
 All'inizio sono aperti solo il Mondo Z, le Classifiche e i Crediti; ogni mondo finito sblocca il successivo (Z → Q → ZX → QX → Equazioni) e finire il mondo Equazioni sblocca tutte le modalità extra. Chi sa già giocare (per esempio per andare subito al multiplayer) tiene premuto per 2 secondi il titolo "MathBoy" nel menu, anche col dito: si sblocca tutto. Lo stesso fa il tasto T tenuto premuto, `?unlock=all` nell'indirizzo, oppure `UNLOCK_EVERYTHING = true` in `src/core/profile.js`.
@@ -216,11 +217,17 @@ Il nemico (`MathEnemy`) non sa che formula ha: chiama solo queste tre funzioni. 
 
 **Coop**: un documento per squadra (`name` e `mate`, in ordine alfabetico). Lo inviano tutti e due i giocatori con lo stesso ID, ricavato da nomi e statistiche: il secondo invio riceve 409 (esiste già) e non lo duplica, anche se il compagno gioca dal .exe.
 
-**Letture risparmiate** (Firestore le fa pagare a documento): ogni classifica letta resta salvata nel browser per 10 minuti, anche ricaricando la pagina, e il punteggio appena inviato ci entra subito senza rileggerla. La posizione a fine partita è un conteggio (`count`): 1 lettura invece di scaricare i punteggi.
+**Letture risparmiate** (Firestore le fa pagare a documento): ogni classifica letta resta salvata nel browser per 10 minuti, anche ricaricando la pagina, e il punteggio appena inviato ci entra subito senza rileggerla. La posizione a fine partita si ricava dalle stesse righe; solo chi sta più in basso si conta con `count` (1 lettura).
+
+**Un giocatore, una riga:** si invia un punteggio solo se batte quelli già salvati con lo stesso nome (in coop con la stessa coppia) nella stessa modalità, e in lettura di ogni giocatore si tiene il migliore, così spariscono anche i doppioni vecchi e quelli del desktop. Le regole del database non cambiano: i record superati restano salvati ma non si vedono. Due persone con lo stesso nome contano come una. Test: `node tests/leaderboard.mjs`.
 
 **Provando in locale (`localhost`) i punteggi non vengono inviati**, per non riempire la classifica vera di partite di prova: la schermata finale lo scrive in piccolo, e la console del browser mostra cosa sarebbe stato inviato. La lettura funziona (classifiche e posizione). Per inviarli lo stesso: `?rank=send` nell'indirizzo.
 
 Chi può scrivere cosa lo decidono le regole in `tools/firestore.rules` del progetto Python: solo aggiunte, campi e limiti controllati. Vanno pubblicate dalla console Firebase prima di mettere online questa versione. Il punteggio lo calcola comunque il browser: un punteggio falso ma plausibile resta possibile, e i nomi offensivi si cancellano a mano dalla console.
+
+## Versione itch.io
+
+`python tools/make_itch_zip.py` crea `dist/mathboy-itch-<versione>.zip`, da caricare su itch.io come gioco HTML. Il codice è lo stesso: `src/config/edition.js` spegne classifica e multiplayer ("Work in progress", nessuna richiesta di rete), nasconde i prototipi, apre da subito le modalità extra, sceglie la lingua del browser, ha la musica (`src/core/music.js`) e parte col volume al 30%. I brani vanno preparati una volta con `python tools/make_music.py`: non stanno nel repo perché la licenza vieta di condividere i file da soli. Lì si impostano anche `VERSION` (da alzare a ogni zip) e `FEEDBACK_URL` (il modulo: finché è vuoto il bottone Feedback non compare). In locale si prova con `?edition=itch`; test: `node tests/edition.mjs`.
 
 ## Pubblicazione
 

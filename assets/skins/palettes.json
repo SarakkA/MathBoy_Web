@@ -1,0 +1,26 @@
+{
+  "hair": {
+    "biondo": {"price": 30, "hair": "5a3410 a86a1e dda63a f7dc7a"},
+    "rosso": {"price": 30, "hair": "4a0f0c 8f2413 c8431c ee7a35"},
+    "nero": {"price": 30, "hair": "0e0f16 1d1f2b 30343f 4d5361"},
+    "argento": {"price": 30, "hair": "4a5068 838ba6 b9c1d3 eef2f8"},
+    "azzurro": {"price": 30, "hair": "0c2f5c 17629c 2f9fd0 7fdcf0"},
+    "verde": {"price": 30, "hair": "0d3a26 1a6b38 3da648 93da62"},
+    "rosa": {"price": 30, "hair": "5e1748 a83074 e35d9c ffa6c8"}
+  },
+  "cloth": {
+    "rosso": {"price": 50, "cloth": "5c1018 96202a c93a3a ea6a56", "accent": "8d8f9c f2f2f2"},
+    "verde": {"price": 50, "cloth": "0f3d2a 1d6b3c 379a4c 74c863", "accent": "a8923c f4e08a"},
+    "blu": {"price": 50, "cloth": "14235c 21459a 3570cf 68a8ee", "accent": "9aa2b4 f4f6fa"},
+    "viola": {"price": 50, "cloth": "2d1458 53278f 8145c2 b57dea", "accent": "a8842c ffd75a"},
+    "arancio": {"price": 50, "cloth": "6b2a08 ad4d10 e07a1f f9b04a", "accent": "26406e 4f7fc0"},
+    "bianco": {"price": 50, "cloth": "6d7488 a3abbd d3d9e4 f8fafc", "accent": "8c1f2a d8404a"},
+    "nero": {"price": 50, "cloth": "0f1016 1f212c 343845 555b6c", "accent": "8c1f2a d8404a"}
+  },
+  "special": {
+    "oro": {"price": 200, "hair": "6b3d06 b8780f f0b823 fff08a", "cloth": "6b3d06 b8780f f0b823 fff08a", "accent": "b8a070 fffbe0"},
+    "ghiaccio": {"price": 200, "hair": "3c6ea6 78b4dc b8e4f6 f6feff", "cloth": "1c4a86 2f7cc0 5cb4e6 a8e6fa", "accent": "9cc8e0 ffffff"},
+    "fuoco": {"price": 200, "hair": "7a1206 cf3a0c f98a1a ffe25a", "cloth": "3a0a0a 7a1410 b8281a e8562a", "accent": "d06a10 ffd24a"},
+    "notte": {"price": 200, "hair": "1a0f3c 3a2380 6b4ad0 58e0e8", "cloth": "0c0c18 1a1a30 2c2c4e 46467a", "accent": "1a9cb0 5cf0f0"}
+  }
+}

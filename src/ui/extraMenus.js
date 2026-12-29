@@ -1,5 +1,6 @@
 import { LOGICAL_WIDTH as W } from "../config/settings.js";
 import { t } from "../core/i18n.js";
+import { ONLINE } from "../config/edition.js";
 import { MenuButton } from "./menuBackground.js";
 
 /* Riquadro EXTRA del menu: una modalita' alla volta, grande al centro con la descrizione,
@@ -7,17 +8,20 @@ import { MenuButton } from "./menuBackground.js";
  * Toccare una vicina scorre, toccare quella al centro la avvia. */
 
 // descrizione: chiave web.d.<id>
+// online: spenta ("Work in progress") nella versione itch; proto: li' non compare proprio
 export const MODES = [
   { id: "survivor", label: "Survivor", scene: "Survivor" },
-  { id: "mp", label: "MultiPlayer", scene: "MP" },
+  { id: "mp", label: "MultiPlayer", scene: "MP", online: true },
   { id: "systems", label: "menu.btn.systems", scene: "Systems" },
   { id: "one_minute", label: "menu.btn.one_minute", scene: "OneMinute" },
   { id: "parametric", label: "menu.btn.literal", scene: "Parametric" },
   { id: "mirror", label: "web.mirror", scene: "Mirror" },
   { id: "training", label: "web.training", scene: "Training" },
-  { id: "powers", label: "web.powers", scene: "Powers" },
-  { id: "geometry", label: "web.geometry", scene: "Geometry" },
-];
+  { id: "powers", label: "web.powers", scene: "Powers", proto: true },
+  { id: "geometry", label: "web.geometry", scene: "Geometry", proto: true },
+].filter((m) => ONLINE || !m.proto);
+
+const isOff = (m) => Boolean(m.online) && !ONLINE;
 
 const IDLE = 0x6464c8;
 const HOVER = 0xc8c832;
@@ -25,9 +29,11 @@ const BIG_W = 156;
 const SIDE_W = 104;
 const GAP = 14;
 
-/** freccia a triangolo con ombra; si accende al passaggio del mouse */
+/** freccia a triangolo con ombra; si accende al passaggio del mouse.
+ *  dir: -1 sinistra, 1 destra; con vertical -1 su, 1 giu' */
 export class Arrow {
-  constructor(scene, cx, cy, dir, onClick, size = 11) {
+  constructor(scene, cx, cy, dir, onClick, size = 11, vertical = false) {
+    this.vertical = vertical;
     this.scene = scene;
     this.cx = cx;
     this.cy = cy;
@@ -43,12 +49,12 @@ export class Arrow {
 
   draw() {
     const s = this.size;
-    const x = this.cx + this.dir * this.push;
+    // punti della freccia: a = lungo la direzione, b = di traverso
+    const at = (a, b) => (this.vertical ? [this.cx + b, this.cy + a] : [this.cx + a, this.cy + b]);
+    const d = this.dir;
+    const points = [at(d * (this.push + s), 0), at(d * (this.push - s * 0.7), -s), at(d * (this.push - s * 0.7), s)];
     const tri = (ox, oy, color, alpha) => {
-      this.g.fillStyle(color, alpha).fillTriangle(
-        x + ox + this.dir * s, this.cy + oy,
-        x + ox - this.dir * s * 0.7, this.cy + oy - s,
-        x + ox - this.dir * s * 0.7, this.cy + oy + s);
+      this.g.fillStyle(color, alpha).fillTriangle(...points.flatMap(([x, y]) => [x + ox, y + oy]));
     };
     this.g.clear();
     tri(2, 2, 0x000000, 90 / 255);
@@ -100,7 +106,7 @@ export default class ExtraCarousel {
   }
 
   modeButton(m, x, y, w, h, font) {
-    const btn = new MenuButton(this.scene, x, y, w, h, t(m.label), { active: this.extraOpen, font });
+    const btn = new MenuButton(this.scene, x, y, w, h, t(m.label), { active: this.extraOpen && !isOff(m), font });
     btn.mode = m;
     return btn;
   }
@@ -129,7 +135,7 @@ export default class ExtraCarousel {
     });
     place(dir ? 1 : 0);
     if (dir) this.scene.tweens.addCounter({ from: 1, to: 0, duration: 180, ease: "Quad.Out", onUpdate: (tw) => place(tw.getValue()) });
-    const d = t(`web.d.${at(0).id}`);
+    const d = isOff(at(0)) ? t("web.wip") : t(`web.d.${at(0).id}`);
     this.desc.setText(d);
     this.descShadow.setText(d);
     this.count.setText(`${this.i + 1}/${n}`);
@@ -142,7 +148,7 @@ export default class ExtraCarousel {
     if (!b) return false;
     if (b.side) this.turn(b.side);
     else if (b.active) this.onPick(b.mode);
-    else this.onError(t("web.locked_extra"));
+    else this.onError(t(isOff(b.mode) ? "web.wip" : "web.locked_extra"));
     return true;
   }
 

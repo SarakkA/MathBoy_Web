@@ -1,6 +1,7 @@
 import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H } from "../config/settings.js";
 import { ALL_MAPS } from "../config/worlds.js";
 import { preloadLocales, initI18n, t } from "../core/i18n.js";
+import { preloadOutfits } from "../core/outfit.js";
 import { setFontMetrics } from "../ui/mathText.js";
 
 /** Carica tutti gli asset una volta sola, poi passa all'intro. */
@@ -26,6 +27,7 @@ export default class BootScene extends Phaser.Scene {
     for (const who of ["woman", "male"]) {
       for (const anim of ["idle", "walk", "death"]) sheet(`${who}_${anim}`, `${who}_${anim}.png`, 48, 64);
     }
+    preloadOutfits(this); // skin del mercato
     sheet("coin", "coin2.png", 16);
     sheet("door", "door.png", 16);
     sheet("chest", "chest.png", 16);

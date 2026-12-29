@@ -8,6 +8,8 @@
 // tutta la logica di gioco resta nel ciclo di Phaser (come il desktop, che li legge da
 // un thread e li applica nel ciclo principale).
 
+import { ONLINE } from "../config/edition.js";
+
 // indirizzo del ponte in produzione; ?server=ws://localhost:8770 lo sostituisce per i test
 export const ONLINE_SERVER_URL = "wss://mathboy-game.duckdns.org/ws";
 
@@ -28,6 +30,7 @@ export default class Connection {
   }
 
   open() {
+    if (!ONLINE) { this.status = "closed"; return; } // versione itch: nessuna connessione
     let ws;
     try {
       ws = new WebSocket(this.url);

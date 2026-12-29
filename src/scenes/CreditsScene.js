@@ -1,4 +1,5 @@
 import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H } from "../config/settings.js";
+import { IS_ITCH } from "../config/edition.js";
 import { t } from "../core/i18n.js";
 import { shadowText } from "../core/utils.js";
 import { MenuButton } from "../ui/menuBackground.js";
@@ -32,8 +33,14 @@ export default class CreditsScene extends Phaser.Scene {
       [t("credits.dev"), true],
       ["Tommaso Saracchini", false],
       [t("credits.music"), true],
-      [t("credits.music_menu"), false],
-      [t("credits.music_worlds"), false],
+      // JDSherbert chiede di essere citato (tools/make_music.py: quali brani sono di chi)
+      ...(IS_ITCH ? [
+        ["Music by JDSherbert - jdsherbert.itch.io", false],
+        ["Music by HydroGene - hydrogene.itch.io", false],
+      ] : [
+        [t("credits.music_menu"), false],
+        [t("credits.music_worlds"), false],
+      ]),
       [t("credits.graphics"), true],
       [t("credits.gfx_characters"), false],
       [t("credits.gfx_tileset"), false],

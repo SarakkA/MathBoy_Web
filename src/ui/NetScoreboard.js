@@ -1,5 +1,6 @@
 import { LOGICAL_WIDTH as W, DEPTH } from "../config/settings.js";
 import { SKINS } from "../config/skins.js";
+import { mySkin } from "../core/outfit.js";
 
 const HEAD = { x: 17, y: 16, w: 15, h: 16 };  // la testa nel primo frame di ogni personaggio
 const PANEL_COLOR = 0x141428;
@@ -49,8 +50,8 @@ export default class NetScoreboard {
   }
 
   /** testina del personaggio, centrata in (x, y) */
-  head(skinIndex, x, y) {
-    const skin = SKINS[skinIndex] || SKINS[0];
+  head(p, x, y) {
+    const skin = p.isMe ? mySkin(this.scene, p.skin) : SKINS[p.skin] || SKINS[0];
     const [texture, row] = skin.anims.idle_down;
     return this.scene.add.sprite(x - HEAD.x - HEAD.w / 2, y - HEAD.y - HEAD.h / 2, texture, row * skin.cols)
       .setOrigin(0).setCrop(HEAD.x, HEAD.y, HEAD.w, HEAD.h);
@@ -63,7 +64,7 @@ export default class NetScoreboard {
     const total = HEAD.w + 3 + name.width;
     const x0 = Math.round(cx - total / 2);
     name.setX(x0 + HEAD.w + 3);
-    return [this.head(p.skin, x0 + HEAD.w / 2, y - 1), name];
+    return [this.head(p, x0 + HEAD.w / 2, y - 1), name];
   }
 
   clear() {
@@ -138,7 +139,7 @@ export default class NetScoreboard {
         .setOrigin(0, 0.5);
       const medal = this.scene.add.circle(10, 0, 6, NO_MEDAL);
       const pos = this.scene.add.bitmapText(10, 0, "gold10", "").setOrigin(0.5).setTint(0x191919);
-      const head = this.head(p.skin, 26, -1);
+      const head = this.head(p, 26, -1);
       const name = this.scene.add.bitmapText(36, 0, "gold12", short(p.name, RANK_NAME_MAX)).setOrigin(0, 0.5)
         .setTint(p.isMe ? ME_TINT : 0xffffff);
       const kills = this.scene.add.bitmapText(RANK_W - 12, 0, "gold12", String(p.kills)).setOrigin(0.5);

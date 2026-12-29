@@ -9,6 +9,7 @@ import Frac from "../math/fraction.js";
 import { Sym } from "../math/physics.js";
 import Player from "../entities/Player.js";
 import Bullet from "../entities/Bullet.js";
+import { mySkin } from "../core/outfit.js";
 import Coin from "../entities/Coin.js";
 import Hud from "../ui/Hud.js";
 import ChargeFx from "../ui/chargeFx.js";
@@ -44,7 +45,7 @@ export default class BaseLevelScene extends Phaser.Scene {
    *  hud: opzioni extra per Hud (es. { coins: false }) */
   createCommon(L, { titleKey = null, handlers = {}, hud = {} } = {}) {
     const run = this.run;
-    this.player = new Player(this, L.player.x, L.player.y, run.skin);
+    this.player = new Player(this, L.player.x, L.player.y, mySkin(this, run.skin));
     this.enemies = [];
     this.bullets = [];
     this.coins = [];

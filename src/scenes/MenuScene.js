@@ -2,11 +2,14 @@ import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H } from "../config/settings.js";
 import { WORLDS, STORY_ROW } from "../config/worlds.js";
 import { SKINS } from "../config/skins.js";
 import { t, setLanguage } from "../core/i18n.js";
-import { getProfile, isUnlocked, setPlayer, unlockAll } from "../core/profile.js";
+import { getProfile, isUnlocked, setPlayer, unlockAll, owns } from "../core/profile.js";
+import { IS_ITCH, ONLINE, VERSION, hasFeedback, openFeedback } from "../config/edition.js";
 import { newRun } from "../core/run.js";
 import { shadowText } from "../core/utils.js";
 import MenuBackground, { MenuButton } from "../ui/menuBackground.js";
 import ExtraCarousel from "../ui/extraMenus.js";
+import ShopPanel from "../ui/ShopPanel.js";
+import { mySkin, palettes } from "../core/outfit.js";
 import SettingsPanel, { makeGearTexture } from "../ui/SettingsPanel.js";
 import { changeScene } from "../ui/transitions.js";
 
@@ -56,8 +59,14 @@ export default class MenuScene extends Phaser.Scene {
     this.skinSprite = this.add.sprite(24, -5, "player", 0).setOrigin(0.5, 0);
     this.skinRect = new Phaser.Geom.Rectangle(0, 0, 48, 48);
     shadowText(this, 40, 20, "gold12", profile.name);
-    this.add.image(18, 50, "coin", 0).setOrigin(0, 0.5);
-    shadowText(this, 37, 52, "gold12", String(profile.totalScore)).setOrigin(0, 0.5);
+    // il soldino apre il mercato; gira da solo quando c'e' qualcosa che ci si puo' permettere
+    this.coin = this.add.sprite(18, 50, "coin", 0).setOrigin(0, 0.5);
+    this.coinText = shadowText(this, 37, 52, "gold12", String(profile.totalScore)).setOrigin(0, 0.5);
+    this.shopLabel = shadowText(this, 18, 66, "gold10", t("web.shop")).setOrigin(0, 0.5);
+    this.coinRect = new Phaser.Geom.Rectangle(8, 40, Math.max(70, this.coinText.main.width + 40), 36);
+    this.coinTime = 0;
+    this.canBuy = this.hasBargain();
+    this.shop = null;
 
     // ingranaggio in alto a destra: impostazioni (lingua, volume)
     makeGearTexture(this);
@@ -96,20 +105,28 @@ export default class MenuScene extends Phaser.Scene {
       onPick: (m) => this.startMode(m.scene),
       onError: (text) => this.showError(text),
     });
-    const free = () => !this.leaving && !this.mpPanel && !this.settings;
+    const free = () => !this.leaving && !this.mpPanel && !this.settings && !this.shop;
     this.input.keyboard.on("keydown-LEFT", () => { if (free()) this.extraUi.key(-1); });
     this.input.keyboard.on("keydown-RIGHT", () => { if (free()) this.extraUi.key(1); });
-    this.input.keyboard.on("keydown-ESC", () => { if (this.settings) this.closeSettings(); });
+    this.input.keyboard.on("keydown-ESC", () => { if (this.settings) this.closeSettings(); else if (this.shop) this.closeShop(); });
 
     // in basso al centro: Classifiche (sempre aperte) e Credits
     // (sul desktop accanto c'e' Esci, che nel browser non serve)
     const bottomY = H - BTN_H - 8;
-    this.rankBtn = new MenuButton(this, W / 2 - BTN_W - 5, bottomY, BTN_W, BTN_H, t("menu.btn.leaderboards"), {
-      onClick: () => this.goTo("Rank"),
+    // (versione itch: classifiche spente, e il modulo di feedback se c'e')
+    const bottomX = rowX(hasFeedback() ? 3 : 2, 10);
+    this.rankBtn = new MenuButton(this, bottomX, bottomY, BTN_W, BTN_H, t("menu.btn.leaderboards"), {
+      active: ONLINE,
+      onClick: () => (ONLINE ? this.goTo("Rank") : this.showError(t("web.wip"))),
     });
-    this.creditsBtn = new MenuButton(this, W / 2 + 5, bottomY, BTN_W, BTN_H, t("menu.btn.credits"), {
+    this.creditsBtn = new MenuButton(this, bottomX + BTN_W + 10, bottomY, BTN_W, BTN_H, t("menu.btn.credits"), {
       onClick: () => this.goTo("Credits"),
     });
+
+    this.feedbackBtn = hasFeedback()
+      ? new MenuButton(this, bottomX + 2 * (BTN_W + 10), bottomY, BTN_W, BTN_H, t("web.feedback"), { onClick: () => openFeedback(this) })
+      : null;
+    if (IS_ITCH) shadowText(this, W - 6, H - 6, "gold10", `v${VERSION}`).setOrigin(1, 1);
 
     // messaggi (mondo bloccato, in arrivo...) tra le modalita' in prova e i bottoni in basso
     this.error = this.add.bitmapText(W / 2, bottomY - 11, "gold12", "").setOrigin(0.5).setTint(0xff4040);
@@ -154,6 +171,25 @@ export default class MenuScene extends Phaser.Scene {
     this.settings = null;
   }
 
+  /** c'e' una skin non ancora comprata che si puo' pagare? */
+  hasBargain() {
+    return Object.entries(palettes(this)).some(([group, items]) =>
+      Object.entries(items).some(([id, it]) => !owns(group, id) && it.price <= getProfile().totalScore));
+  }
+
+  openShop() {
+    this.sound.play("coin_sfx", { volume: 0.3 });
+    this.shop = new ShopPanel(this, { onClose: () => this.closeShop() });
+  }
+
+  closeShop() {
+    this.blip.play();
+    this.shop.destroy();
+    this.shop = null;
+    this.coinText.setText(String(getProfile().totalScore));
+    this.canBuy = this.hasBargain();
+  }
+
   onPointer(p) {
     this.isTouch = p.wasTouch;
     this.registry.set("inputMode", p.wasTouch ? "touch" : "desktop");
@@ -166,6 +202,14 @@ export default class MenuScene extends Phaser.Scene {
     }
     if (this.settings) {
       this.settings.handlePointer(p);
+      return;
+    }
+    if (this.shop) {
+      this.shop.handlePointer(p);
+      return;
+    }
+    if (this.coinRect.contains(p.x, p.y)) {
+      this.openShop();
       return;
     }
     if (this.titleRect().contains(p.x, p.y)) {
@@ -192,6 +236,7 @@ export default class MenuScene extends Phaser.Scene {
     if (this.extraUi.handlePointer(p)) return;
     if (this.rankBtn.contains(p.x, p.y)) this.rankBtn.onClick();
     if (this.creditsBtn.contains(p.x, p.y)) this.creditsBtn.onClick();
+    if (this.feedbackBtn?.contains(p.x, p.y)) this.feedbackBtn.onClick();
   }
 
   showError(text) {
@@ -284,10 +329,16 @@ export default class MenuScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.05);
     this.bg.update(dt);
     const pointer = this.input.activePointer;
-    const blocked = this.isTouch || Boolean(this.mpPanel || this.settings);
+    const blocked = this.isTouch || Boolean(this.mpPanel || this.settings || this.shop);
     for (const b of [...this.buttons, this.rankBtn, this.creditsBtn]) b.update(dt, pointer, blocked);
+    this.feedbackBtn?.update(dt, pointer, blocked);
     this.extraUi.update(dt, pointer, blocked);
     if (this.settings) this.settings.update(dt, pointer, this.isTouch);
+    if (this.shop) this.shop.update(dt, pointer, this.isTouch);
+    const coinHover = !blocked && this.coinRect.contains(pointer.x, pointer.y);
+    this.coinTime = coinHover || this.canBuy ? this.coinTime + dt : 0;
+    this.coin.setFrame(Math.floor(this.coinTime / 0.12) % 6);
+    this.shopLabel.main.setTint(coinHover ? 0xffe680 : 0xffffff);
     const gearHover = !blocked && this.gearRect.contains(pointer.x, pointer.y);
     if (gearHover) this.gear.setTint(0xffe680);
     else this.gear.clearTint();
@@ -317,7 +368,7 @@ export default class MenuScene extends Phaser.Scene {
     }
 
     // personaggio che guarda il mouse
-    const skin = SKINS[getProfile().skin] || SKINS[0];
+    const skin = mySkin(this);
     this.skinTime += dt;
     if (this.skinTime >= 0.12) { this.skinTime = 0; this.skinFrame++; }
     const angle = Math.atan2(pointer.y - 20, pointer.x - 24);

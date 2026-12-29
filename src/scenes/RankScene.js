@@ -2,11 +2,14 @@ import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H } from "../config/settings.js";
 import { t } from "../core/i18n.js";
 import { getProfile } from "../core/profile.js";
 import { MenuButton } from "../ui/menuBackground.js";
+import { Arrow } from "../ui/extraMenus.js";
 import { getTop, MODE } from "../net/leaderboard.js";
 import { formatDuration } from "../core/utils.js";
 import { changeScene } from "../ui/transitions.js";
 
-const ROWS = 8;
+const ROWS = 8;           // per pagina
+const PAGES = 2;          // 1-8 e, con la freccina in basso, 9-16
+const MORE_Y = 291;
 const ROW_Y = 112;
 const ROW_STEP = 22;
 const POS_X = 110;
@@ -82,6 +85,10 @@ export default class RankScene extends Phaser.Scene {
     this.pageText = this.add.bitmapText(W / 2, 66, "gold10", "").setOrigin(0.5).setTint(0xaaaaaa);
     this.status = this.add.bitmapText(W / 2, ROW_Y + 60, "gold12", "").setOrigin(0.5).setTint(0xaaaaaa);
     this.table = null;
+    this.rows = [];
+    this.page = 0;
+    this.more = null;         // freccina verso l'altra pagina, se c'e'
+    this.moreText = this.add.bitmapText(W / 2 + 14, MORE_Y, "gold10", "").setOrigin(0, 0.5).setTint(0xaaaaaa);
 
     this.prevBtn = new MenuButton(this, 40, 25, 30, 30, "<", { onClick: () => this.change(-1) });
     this.nextBtn = new MenuButton(this, W - 70, 25, 30, 30, ">", { onClick: () => this.change(1) });
@@ -92,6 +99,7 @@ export default class RankScene extends Phaser.Scene {
       this.isTouch = p.wasTouch;
       const b = this.buttons.find((x) => x.contains(p.x, p.y));
       if (b) b.onClick();
+      else if (this.more?.contains(p.x, p.y)) this.more.press();
     });
     const kb = this.input.keyboard;
     kb.on("keydown", () => { this.isTouch = false; });
@@ -99,6 +107,8 @@ export default class RankScene extends Phaser.Scene {
     kb.on("keydown-A", () => this.change(-1));
     kb.on("keydown-RIGHT", () => this.change(1));
     kb.on("keydown-D", () => this.change(1));
+    for (const k of ["DOWN", "S"]) kb.on(`keydown-${k}`, () => this.turnPage(1));
+    for (const k of ["UP", "W"]) kb.on(`keydown-${k}`, () => this.turnPage(-1));
     kb.on("keydown-ESC", () => this.leave());
 
     this.show();
@@ -111,26 +121,54 @@ export default class RankScene extends Phaser.Scene {
     this.show();
   }
 
+  /** dalle prime 8 posizioni alle seconde 8 e ritorno: le righe ci sono gia' tutte */
+  turnPage(step) {
+    const page = this.page + step;
+    if (this.leaving || page < 0 || page * ROWS >= this.rows.length) return;
+    this.blip.play();
+    this.page = page;
+    this.drawPage();
+  }
+
+  /** tabella della pagina aperta e, se c'e' altro da vedere, la freccina */
+  drawPage() {
+    const from = this.page * ROWS;
+    this.drawTable(RANK_MODES[this.index], this.rows.slice(from, from + ROWS), from);
+    this.more?.destroy();
+    this.more = null;
+    this.moreText.setText("");
+    if (this.rows.length <= ROWS) return;
+    const step = this.page === 0 ? 1 : -1;
+    const other = (this.page + step) * ROWS;
+    this.moreText.setText(`${other + 1}-${Math.min(other + ROWS, this.rows.length)}`);
+    this.more = new Arrow(this, W / 2 - 4, MORE_Y, step, () => this.turnPage(step), 7, true);
+    this.more.rect.setTo(W / 2 - 40, MORE_Y - 14, 92, 28); // anche toccando la scritta
+  }
+
   /** titolo e intestazione subito, righe quando risponde Firestore */
   async show() {
     const cfg = RANK_MODES[this.index];
     this.title.setText(t(cfg.title));
     this.pageText.setText(`${this.index + 1} / ${RANK_MODES.length}`);
-    this.drawTable(cfg, []);
+    this.rows = [];
+    this.page = 0;
+    this.drawPage();
     this.status.setText(t("web.loading"));
 
     // se nel frattempo si cambia modalita' o si esce, la risposta vecchia si butta
     const id = ++this.requestId;
-    const rows = await getTop(cfg.mode, cfg.sortBy, cfg.dir || "DESCENDING", ROWS, cfg.then);
+    const rows = await getTop(cfg.mode, cfg.sortBy, cfg.dir || "DESCENDING", ROWS * PAGES, cfg.then);
     if (id !== this.requestId || !this.sys.isActive()) return;
 
     if (rows === null) this.status.setText(t("web.rank_offline"));
     else if (rows.length === 0) this.status.setText(t("web.rank_empty"));
     else this.status.setText("");
-    this.drawTable(cfg, rows || []);
+    this.rows = rows || [];
+    this.drawPage();
   }
 
-  drawTable(cfg, rows) {
+  /** from: quante posizioni ci sono prima della prima riga */
+  drawTable(cfg, rows, from) {
     if (this.table) this.table.destroy();
     const objs = [];
     const n = cfg.columns.length;
@@ -149,7 +187,7 @@ export default class RankScene extends Phaser.Scene {
       // i propri punteggi in oro (in coop anche quelli fatti in squadra con altri)
       const mine = this.myName && (r.name === this.myName || r.mate === this.myName);
       const tint = mine ? 0xffd700 : 0xffffff;
-      text(POS_X, y, String(row + 1), tint);
+      text(POS_X, y, String(from + row + 1), tint);
       text(NAME_X, y, rowName(r), tint);
       cfg.columns.forEach(([, field], i) => text(colX(i), y, cell(field, r[field]), tint, 1));
     });
@@ -166,5 +204,6 @@ export default class RankScene extends Phaser.Scene {
   update(time, delta) {
     const dt = Math.min(delta / 1000, 0.05);
     for (const b of this.buttons) b.update(dt, this.input.activePointer, this.isTouch);
+    this.more?.update(dt, this.input.activePointer, this.isTouch);
   }
 }

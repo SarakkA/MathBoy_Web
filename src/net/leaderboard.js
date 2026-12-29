@@ -7,6 +7,8 @@
 // (MathBoy2/tools/firestore.rules): solo aggiunte, con campi e limiti controllati.
 // Il project ID non e' un segreto: sta in ogni client, desktop compreso.
 
+import { ONLINE } from "../config/edition.js";
+
 const PROJECT_ID = "mathboy2-38ef3";
 const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
 const TIMEOUT_MS = 5000;
@@ -16,7 +18,12 @@ const TIMEOUT_MS = 5000;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 // oltre il TTL una classifica si rilegge, ma resta da mostrare se Firestore non risponde
 const CACHE_KEEP_MS = 24 * 60 * 60 * 1000;
-const STORAGE_KEY = "mathboy.rankCache";
+const STORAGE_KEY = "mathboy.rankCache2"; // 2: un giocatore per riga
+// In classifica ogni giocatore compare una volta, col risultato migliore: nel database pero'
+// possono esserci suoi punteggi piu' bassi (partite vecchie, desktop). Si leggono i primi
+// PAGE documenti e si va avanti solo se tolti i doppioni non bastano.
+const PAGE = 24;
+const MAX_PAGES = 4;
 
 /** nomi delle modalita' su Firestore: chiavi condivise col desktop, MAI tradurle */
 export const MODE = {
@@ -35,9 +42,19 @@ export const MODE = {
   PHYSICS: "Fisica", // modalita' messa da parte: fuori da menu e classifiche
 };
 
-// (mode|field|dir|limit|thenField|thenDir) -> { time, rows }: non si interroga il db a ogni apertura.
+/** chi ha fatto il punteggio: il nome, in coop i due nomi della squadra */
+const playerOf = (r) => (r.mate == null ? String(r.name) : `${r.name}\n${r.mate}`);
+
+/** a e' strettamente meglio di b? A pari merito sul primo campo decide `then`, se c'e' */
+function isBetter(a, b, field, dir, then) {
+  const beats = (f, d) => (d === "ASCENDING" ? a[f] < b[f] : a[f] > b[f]);
+  return beats(field, dir) || Boolean(then && a[field] === b[field] && beats(then[0], then[1]));
+}
+
+// (mode|field|dir|thenField|thenDir) -> { time, rows, extra, complete }: non si interroga il db a ogni apertura.
 // Copia in memoria di quella salvata nel browser (se il browser non la permette,
-// per esempio in navigazione privata su alcuni browser, resta solo in memoria)
+// per esempio in navigazione privata su alcuni browser, resta solo in memoria).
+// rows: un punteggio per giocatore; extra: doppioni scartati; complete: letta fino in fondo
 const cache = loadCache();
 
 function loadCache() {
@@ -57,25 +74,27 @@ function saveCache() {
 }
 
 /** il punteggio appena salvato entra nelle classifiche gia' in cache di quella modalita',
- *  al suo posto: niente rilettura per vederlo */
+ *  al posto di quello vecchio dello stesso giocatore: niente rilettura per vederlo */
 function insertIntoCache(mode, row) {
   for (const [key, entry] of cache) {
-    const [m, field, dir, limit, thenField, thenDir] = key.split("|");
+    const [m, field, dir, thenField, thenDir] = key.split("|");
     if (m !== mode || typeof row[field] !== "number") continue;
-    const beats = (a, b, f, d) => (d === "ASCENDING" ? a[f] < b[f] : a[f] > b[f]);
-    // a pari merito sul primo campo decide il secondo, se c'e'
-    const better = (a, b) => beats(a, b, field, dir)
-      || (thenField && a[field] === b[field] && beats(a, b, thenField, thenDir));
-    const rows = entry.rows.slice();
-    let i = rows.findIndex((r) => better(row, r));
-    if (i < 0) i = rows.length;
-    rows.splice(i, 0, row);
-    entry.rows = rows.slice(0, Number(limit));
+    const better = (a, b) => isBetter(a, b, field, dir, thenField && [thenField, thenDir]);
+    const old = entry.rows.find((x) => playerOf(x) === playerOf(row));
+    if (old && !better(row, old)) continue;
+    const rows = entry.rows.filter((x) => x !== old);
+    const i = rows.findIndex((x) => better(row, x));
+    // peggio di tutti quelli letti: si sa dove va solo se la classifica e' completa
+    if (i < 0 && !entry.complete) continue;
+    rows.splice(i < 0 ? rows.length : i, 0, row);
+    entry.rows = rows;
+    if (old) entry.extra++; // il vecchio resta nel database
   }
   saveCache();
 }
 
 async function post(url, body) {
+  if (!ONLINE) throw new Error("classifica spenta in questa edizione");
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
@@ -113,16 +132,43 @@ function fromValue(v) {
 export const LOCAL_TEST = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)
   && new URLSearchParams(window.location.search).get("rank") !== "send";
 
+const fieldFilter = (path, op, value) => ({ fieldFilter: { field: { fieldPath: path }, op, value } });
+const readRow = (doc) => Object.fromEntries(Object.entries(doc.fields || {}).map(([k, v]) => [k, fromValue(v)]));
+
+/** true se nel database c'e' gia' un punteggio dello stesso giocatore almeno altrettanto buono.
+ *  Si chiede al database e non al browser: vale anche cambiando computer o se la classifica
+ *  viene svuotata. Di solito costa 1-2 letture. Due uguaglianze: non serve un indice composto. */
+async function alreadyBeaten(row, { field, dir = "DESCENDING", then }) {
+  const items = await post(`${BASE}:runQuery`, {
+    structuredQuery: {
+      from: [{ collectionId: "scores" }],
+      where: { compositeFilter: { op: "AND", filters: ["mode", "name"].map((k) => fieldFilter(k, "EQUAL", toValue(row[k]))) } },
+      limit: 50,
+    },
+  });
+  return items.filter((it) => it.document).map((it) => readRow(it.document))
+    // i record vecchi senza un campo dell'ordinamento in classifica non compaiono
+    .some((old) => playerOf(old) === playerOf(row) && typeof old[field] === "number"
+      && (!then || typeof old[then[0]] === "number") && !isBetter(row, old, field, dir, then));
+}
+
 /** Invia il punteggio di una partita. Non lancia mai: se la rete o le regole
  *  lo rifiutano, la partita va avanti lo stesso. Ritorna true se e' stato salvato.
  *  `id`: ID fisso del documento. Serve quando la stessa partita la inviano piu' client
  *  (coop: tutti e due i giocatori): il primo la crea, gli altri ricevono 409 (esiste gia')
- *  e le regole non permettono di sovrascriverla. */
-export async function sendScore(name, mode, stats, { id } = {}) {
-  if (!name) return false;
+ *  e le regole non permettono di sovrascriverla.
+ *  `ranking` = { field, dir, then }, l'ordine della classifica: se c'e', si scrive solo un
+ *  risultato migliore di quelli gia' salvati dallo stesso giocatore (altrimenti ritorna false). */
+export async function sendScore(name, mode, stats, { id, ranking } = {}) {
+  if (!ONLINE || !name) return false;
   if (LOCAL_TEST) {
     console.info(`Classifica (test in locale, non inviato): ${mode}`, stats);
     return false;
+  }
+  if (ranking) {
+    try {
+      if (await alreadyBeaten({ name, mode, ...stats }, ranking)) return false;
+    } catch { /* nel dubbio si invia: i doppioni li toglie comunque la lettura */ }
   }
   const fields = {
     name: toValue(name),
@@ -145,61 +191,98 @@ export async function sendScore(name, mode, stats, { id } = {}) {
   return true;
 }
 
-/** I migliori `limit` punteggi di una modalita', ordinati per `field` e, a pari merito,
- *  per `then` = [campo, verso] se c'e' (serve un indice composto con tutti e due).
- *  Ritorna un array di oggetti { name, mode, seconds, ... }, oppure null se la
- *  classifica non e' raggiungibile e non c'e' niente in cache.
- *  Attenzione: Firestore esclude i documenti a cui manca un campo dell'ordinamento. */
-export async function getTop(mode, field, dir = "DESCENDING", limit = 8, then = null) {
-  const key = then ? `${mode}|${field}|${dir}|${limit}|${then[0]}|${then[1]}` : `${mode}|${field}|${dir}|${limit}`;
+/** Classifica di una modalita' senza doppioni, dalla cache o da Firestore.
+ *  Ritorna { rows, extra, complete } con almeno `want` giocatori (se ci sono), oppure null. */
+async function loadBoard(mode, field, dir, then, want) {
+  const key = [mode, field, dir, ...(then ? then.slice(0, 2) : [])].join("|");
   const cached = cache.get(key);
-  if (cached && Date.now() - cached.time < CACHE_TTL_MS) return cached.rows;
+  const enough = (b) => b.complete || b.rows.length >= want;
+  if (cached && enough(cached) && Date.now() - cached.time < CACHE_TTL_MS) return cached;
 
   const orderBy = [{ field: { fieldPath: field }, direction: dir }];
   if (then) orderBy.push({ field: { fieldPath: then[0] }, direction: then[1] });
-  const query = {
-    structuredQuery: {
-      from: [{ collectionId: "scores" }],
-      where: { fieldFilter: { field: { fieldPath: "mode" }, op: "EQUAL", value: { stringValue: mode } } },
-      orderBy,
-      limit,
-    },
-  };
-  let rows;
+  // l'ID per ultimo: chi e' a pari merito a cavallo di due pagine non si perde
+  orderBy.push({ field: { fieldPath: "__name__" }, direction: orderBy[orderBy.length - 1].direction });
+  const board = { time: Date.now(), rows: [], extra: 0, complete: false };
+  const seen = new Set();
+  let startAt;
   try {
-    const items = await post(`${BASE}:runQuery`, query);
-    rows = items
-      .filter((it) => it.document)
-      .map((it) => Object.fromEntries(Object.entries(it.document.fields || {}).map(([k, v]) => [k, fromValue(v)])));
+    for (let page = 0; page < MAX_PAGES && !enough(board); page++) {
+      const items = await post(`${BASE}:runQuery`, {
+        structuredQuery: {
+          from: [{ collectionId: "scores" }],
+          where: fieldFilter("mode", "EQUAL", { stringValue: mode }),
+          orderBy,
+          limit: PAGE,
+          ...(startAt && { startAt }),
+        },
+      });
+      const docs = items.filter((it) => it.document).map((it) => it.document);
+      for (const doc of docs) {
+        const row = readRow(doc);
+        // arrivano dal migliore al peggiore: il primo di ogni giocatore e' il suo record
+        if (seen.has(playerOf(row))) { board.extra++; continue; }
+        seen.add(playerOf(row));
+        board.rows.push(row);
+      }
+      board.complete = docs.length < PAGE;
+      const last = docs[docs.length - 1];
+      if (last) {
+        const values = orderBy.slice(0, -1).map((o) => last.fields[o.field.fieldPath]);
+        startAt = { before: false, values: [...values, { referenceValue: last.name }] };
+      }
+    }
   } catch (e) {
     console.warn(`Classifica ${mode} non raggiungibile (${e.message || e})`);
-    return cached ? cached.rows : null; // meglio dati vecchi che niente
+    return cached || null; // meglio dati vecchi che niente
   }
-  cache.set(key, { time: Date.now(), rows });
+  cache.set(key, board);
   saveCache();
-  return rows;
+  return board;
 }
 
-/** Posizione che `value` occupa nella classifica di `mode` (1 = primo): quanti punteggi
- *  sono strettamente migliori, piu' uno. Funziona sia se il punteggio e' gia' stato salvato
- *  sia se no (i pari merito non contano). null se la classifica non e' raggiungibile.
+/** I migliori `limit` giocatori di una modalita', ognuno col suo punteggio migliore, ordinati
+ *  per `field` e, a pari merito, per `then` = [campo, verso] se c'e' (serve un indice composto
+ *  con tutti e due). Ritorna un array di oggetti { name, mode, seconds, ... }, oppure null se
+ *  la classifica non e' raggiungibile e non c'e' niente in cache.
+ *  Attenzione: Firestore esclude i documenti a cui manca un campo dell'ordinamento. */
+export async function getTop(mode, field, dir = "DESCENDING", limit = 8, then = null) {
+  if (!ONLINE) return null;
+  const board = await loadBoard(mode, field, dir, then, limit);
+  return board && board.rows.slice(0, limit);
+}
+
+/** Posizione in classifica (1 = primo) di `player` = { name, mate? } dopo aver fatto `value`:
+ *  quanti altri giocatori hanno un record strettamente migliore, piu' uno. Se il suo record e'
+ *  piu' alto della partita appena finita conta quello, come nella tabella. Funziona sia se il
+ *  punteggio e' gia' stato salvato sia se no. null se la classifica non e' raggiungibile.
  *
- *  Non scarica i punteggi: chiede a Firestore solo il conteggio (count), che costa
- *  1 lettura ogni 1000 documenti contati, cioe' in pratica 1 a partita.
+ *  Di solito bastano le righe gia' lette per la tabella (le stesse in cache). Chi sta piu' in
+ *  basso si conta su Firestore senza scaricare niente (count: 1 lettura ogni 1000 documenti),
+ *  togliendo i doppioni gia' visti.
  *
- *  `then` = [campo, verso, valore]: spareggio, come in getTop. Si aggiungono i pari merito
- *  sul primo campo che sono strettamente migliori sul secondo (un secondo conteggio). */
-export async function getPosition(mode, field, value, dir = "DESCENDING", then = null) {
+ *  `then` = [campo, verso, valore]: spareggio, come in getTop. */
+export async function getPosition(mode, field, value, dir = "DESCENDING", then = null, player = null) {
+  if (!ONLINE) return null;
   const finite = (v) => typeof v === "number" && Number.isFinite(v);
   if (!finite(value) || (then && !finite(then[2]))) return null;
-  const filter = (path, op, v) => ({ fieldFilter: { field: { fieldPath: path }, op, value: v } });
+  const board = await loadBoard(mode, field, dir, then, 8);
+  if (!board) return null;
+  let mine = { [field]: value, ...(then && { [then[0]]: then[2] }) };
+  const others = board.rows.filter((r) => !player || playerOf(r) !== playerOf(player));
+  const record = board.rows.find((r) => !others.includes(r));
+  if (record && isBetter(record, mine, field, dir, then)) mine = record;
+  const ahead = others.filter((r) => isBetter(r, mine, field, dir, then)).length;
+  if (board.complete || ahead < others.length) return ahead + 1;
+
+  // sotto tutti quelli letti: contano i punteggi migliori, meno i doppioni
   const beyond = (d) => (d === "ASCENDING" ? "LESS_THAN" : "GREATER_THAN");
   const count = async (path, d, filters) => {
     const query = {
       structuredAggregationQuery: {
         structuredQuery: {
           from: [{ collectionId: "scores" }],
-          where: { compositeFilter: { op: "AND", filters: [filter("mode", "EQUAL", { stringValue: mode }), ...filters] } },
+          where: { compositeFilter: { op: "AND", filters: [fieldFilter("mode", "EQUAL", { stringValue: mode }), ...filters] } },
           // l'ordine della classifica: senza, Firestore cerca un indice crescente che non c'e'
           orderBy: [{ field: { fieldPath: path }, direction: d }],
         },
@@ -213,10 +296,10 @@ export async function getPosition(mode, field, value, dir = "DESCENDING", then =
   };
   try {
     const counts = await Promise.all([
-      count(field, dir, [filter(field, beyond(dir), toValue(value))]),
-      then ? count(then[0], then[1], [filter(field, "EQUAL", toValue(value)), filter(then[0], beyond(then[1]), toValue(then[2]))]) : 0,
+      count(field, dir, [fieldFilter(field, beyond(dir), toValue(mine[field]))]),
+      then ? count(then[0], then[1], [fieldFilter(field, "EQUAL", toValue(mine[field])), fieldFilter(then[0], beyond(then[1]), toValue(mine[then[0]]))]) : 0,
     ]);
-    return counts[0] + counts[1] + 1;
+    return Math.max(ahead, counts[0] + counts[1] - board.extra) + 1;
   } catch (e) {
     // se manca un indice, Firestore lo dice qui con il link per crearlo
     console.warn(`Classifica ${mode}: posizione non disponibile (${e.message || e})`);

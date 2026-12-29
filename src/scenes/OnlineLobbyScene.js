@@ -1,5 +1,6 @@
 import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H } from "../config/settings.js";
 import { SKINS } from "../config/skins.js";
+import { mySkin } from "../core/outfit.js";
 import { t } from "../core/i18n.js";
 import { getProfile } from "../core/profile.js";
 import { shadowText } from "../core/utils.js";
@@ -228,7 +229,7 @@ export default class OnlineLobbyScene extends Phaser.Scene {
         this.slots.add(this.add.bitmapText(x + SLOT_W / 2, 185, "gold24", "?").setOrigin(0.5).setTint(0x6464a0));
         continue;
       }
-      const skin = SKINS[p.skin] || SKINS[0];
+      const skin = me ? mySkin(this, p.skin) : SKINS[p.skin] || SKINS[0];
       const [tex, row] = skin.anims.idle_down;
       if (skin.shadow) this.slots.add(this.add.image(x + SLOT_W / 2, 140, "shadow").setOrigin(0.5, 0));
       const spr = this.add.sprite(x + SLOT_W / 2, 140, tex, row * skin.cols).setOrigin(0.5, 0);

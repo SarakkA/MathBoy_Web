@@ -9,11 +9,11 @@ const HITBOX_W = 12; // 48x48 ridotto di 36x32
 const HITBOX_H = 16;
 
 /** Movimento, collisioni e animazione. HP, vite, monete e armi stanno nella run (core/run.js).
- *  skin: indice in SKINS (config/skins.js), scelto nell'intro. */
+ *  skin: indice in SKINS (config/skins.js) o una skin gia' pronta (mySkin di core/outfit.js). */
 export default class Player {
   constructor(scene, x, y, skin = 0) {
     this.scene = scene;
-    this.skin = SKINS[skin] || SKINS[0];
+    this.skin = typeof skin === "object" ? skin : SKINS[skin] || SKINS[0];
     this.hitbox = new Phaser.Geom.Rectangle(x - HITBOX_W / 2, y - HITBOX_H / 2, HITBOX_W, HITBOX_H);
     this.shadow = this.skin.shadow ? scene.add.image(x, y, "shadow").setOrigin(0.5, 0) : null;
     this.sprite = scene.add.sprite(x, y, this.skin.anims.idle_up[0], 0).setOrigin(0.5, 0);

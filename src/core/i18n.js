@@ -3,9 +3,11 @@
 // piu' le poche stringhe solo-web di config/webStrings.js.
 // Lingua scelta con ?lang=en nell'URL, poi ricordata nel browser.
 import { WEB_STRINGS } from "../config/webStrings.js";
+import { IS_ITCH } from "../config/edition.js";
 
 export const LANGS = ["it", "en", "es", "fr", "de"];
-const DEFAULT_LANG = "it";
+// lingua iniziale e ripiego delle stringhe mancanti: su itch il pubblico e' internazionale
+const DEFAULT_LANG = IS_ITCH ? "en" : "it";
 const STORAGE_KEY = "mathboy.lang";
 
 const catalogs = {};
@@ -22,7 +24,13 @@ export function initI18n(scene) {
   const fromUrl = new URLSearchParams(window.location.search).get("lang");
   let saved = null;
   try { saved = window.localStorage.getItem(STORAGE_KEY); } catch { /* storage bloccato */ }
-  setLanguage(fromUrl || saved || DEFAULT_LANG);
+  setLanguage(fromUrl || saved || (IS_ITCH && browserLanguage()) || DEFAULT_LANG);
+}
+
+/** prima lingua del browser che il gioco conosce ("it-IT" -> "it") */
+function browserLanguage() {
+  return (navigator.languages || [navigator.language]).map((l) => String(l).slice(0, 2).toLowerCase())
+    .find((l) => LANGS.includes(l));
 }
 
 export function setLanguage(code) {

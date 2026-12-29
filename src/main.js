@@ -1,5 +1,7 @@
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from "./config/settings.js";
 import { keepGameFitted } from "./core/viewport.js";
+import { startMusic } from "./core/music.js";
+import { ONLINE } from "./config/edition.js";
 import { applyVolume } from "./core/audio.js";
 import BootScene from "./scenes/BootScene.js";
 import IntroScene from "./scenes/IntroScene.js";
@@ -43,7 +45,8 @@ window.game = new Phaser.Game({
     mouse: { preventDefaultWheel: true },
     activePointers: 3, // multitocco: joystick + bottone insieme
   },
-  scene: [BootScene, IntroScene, MenuScene, LevelScene, BossScene, SurvivorScene, ParametricScene, OneMinuteScene, SystemScene, MirrorScene, TrainingScene, PowersScene, GeometryScene, OnlineLobbyScene, VersusScene, CoopScene, StatsScene, CreditsScene, RankScene,
+  scene: [BootScene, IntroScene, MenuScene, LevelScene, BossScene, SurvivorScene, ParametricScene, OneMinuteScene, SystemScene, MirrorScene, TrainingScene, PowersScene, GeometryScene, StatsScene, CreditsScene,
+    ...(ONLINE ? [OnlineLobbyScene, VersusScene, CoopScene, RankScene] : []), // spente nella versione itch
     PauseScene, // disegnata sopra la partita
     TransitionScene], // ultima: le transizioni coprono tutto
 });
@@ -52,3 +55,5 @@ window.game = new Phaser.Game({
 keepGameFitted(window.game);
 // volume scelto nelle impostazioni del menu (parte da zero)
 applyVolume(window.game);
+// musica di sottofondo (versione itch)
+startMusic(window.game);

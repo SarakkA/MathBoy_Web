@@ -2,6 +2,7 @@ import { LOGICAL_WIDTH as W, LOGICAL_HEIGHT as H } from "../config/settings.js";
 import { SKINS } from "../config/skins.js";
 import { t } from "../core/i18n.js";
 import { getProfile, setPlayer } from "../core/profile.js";
+import { mySkin } from "../core/outfit.js";
 import { shadowText } from "../core/utils.js";
 import MenuBackground, { MenuButton } from "../ui/menuBackground.js";
 import { changeScene } from "../ui/transitions.js";
@@ -14,9 +15,9 @@ const GROUND_Y = START_Y + 40 + FEET_Y;
 const PREVIEW_SPEED = 0.1;
 // anteprima: riga idle verso il basso di ogni personaggio
 const PREVIEWS = [
-  { texture: "player", frames: 6 },
-  { texture: "woman_idle", frames: 8 },
-  { texture: "male_idle", frames: 8 },
+  { frames: 6 },
+  { frames: 8 },
+  { frames: 8 },
 ];
 
 /** Intro (intro_state.py): titolo -> nome -> personaggio -> menu.
@@ -83,7 +84,7 @@ export default class IntroScene extends Phaser.Scene {
     this.shadows = SLOT_X.map((x) => this.add.ellipse(x, GROUND_Y, 26, 9, 0x000000, 0.24));
     this.pad = this.add.ellipse(0, GROUND_Y, 24, 8, 0xffc800, 55 / 255).setStrokeStyle(1, 0xffe65a, 150 / 255);
     this.skinShadow = SLOT_X.map((x, i) => (SKINS[i].shadow ? this.add.image(x, 0, "shadow").setOrigin(0.5, 0) : null));
-    this.chars = SLOT_X.map((x, i) => this.add.sprite(x, 0, PREVIEWS[i].texture, 0).setOrigin(0.5, 0));
+    this.chars = SLOT_X.map((x, i) => this.add.sprite(x, 0, mySkin(this, i).anims.idle_down[0], 0).setOrigin(0.5, 0));
     this.aura = this.add.particles(0, 0, "px", {
       emitZone: { type: "random", source: new Phaser.Geom.Ellipse(0, 0, 30, 8) },
       speedY: { min: -24, max: -14 }, speedX: 0, lifespan: { min: 500, max: 900 },
