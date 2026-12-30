@@ -2,7 +2,7 @@
  "intro.press_start": "Premi INVIO per iniziare",
  "intro.enter_name": "Inserisci nome",
  "intro.name_error": "Inserisci almeno una lettera!",
- "intro.pick_character": "Scegli il personaggio, premi INVIO",
+ "intro.pick_character": "Scegli il personaggio",
  "menu.story": "STORIA",
  "menu.extra": "EXTRA",
  "menu.pick_enemy": "Scegli il nemico",
@@ -103,7 +103,7 @@
  "lobby.mode_versus": "MODALITA SFIDA",
  "lobby.waiting_players": "In attesa di giocatori...",
  "rank.grade_col": "Voto",
- "rank.world_zx": "Mondo ZX",
- "rank.world_qx": "Mondo QX",
- "rank.world_eq": "Mondo EQ"
+ "rank.world_zx": "Mondo Z[x]",
+ "rank.world_qx": "Mondo Q[x]",
+ "rank.world_eq": "Mondo equazioni"
 }

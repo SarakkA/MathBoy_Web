@@ -2,7 +2,7 @@
  "intro.press_start": "Press ENTER to start",
  "intro.enter_name": "Enter your name",
  "intro.name_error": "Enter at least one letter!",
- "intro.pick_character": "Choose your character, press ENTER",
+ "intro.pick_character": "Choose your character",
  "menu.story": "STORY",
  "menu.extra": "EXTRA",
  "menu.pick_enemy": "Choose the enemy",
@@ -103,7 +103,7 @@
  "lobby.mode_versus": "VERSUS MODE",
  "lobby.waiting_players": "Waiting for players...",
  "rank.grade_col": "Grade",
- "rank.world_zx": "World ZX",
- "rank.world_qx": "World QX",
- "rank.world_eq": "World EQ"
+ "rank.world_zx": "World Z[x]",
+ "rank.world_qx": "World Q[x]",
+ "rank.world_eq": "World equations"
 }

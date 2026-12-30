@@ -2,7 +2,7 @@
  "intro.press_start": "Pulsa ENTER para empezar",
  "intro.enter_name": "Escribe tu nombre",
  "intro.name_error": "¡Escribe al menos una letra!",
- "intro.pick_character": "Elige tu personaje, pulsa ENTER",
+ "intro.pick_character": "Elige tu personaje",
  "menu.story": "HISTORIA",
  "menu.extra": "EXTRA",
  "menu.pick_enemy": "Elige el enemigo",
@@ -103,7 +103,7 @@
  "lobby.mode_versus": "MODO DUELO",
  "lobby.waiting_players": "Esperando jugadores...",
  "rank.grade_col": "Nota",
- "rank.world_zx": "Mundo ZX",
- "rank.world_qx": "Mundo QX",
- "rank.world_eq": "Mundo EQ"
+ "rank.world_zx": "Mundo Z[x]",
+ "rank.world_qx": "Mundo Q[x]",
+ "rank.world_eq": "Mundo ecuaciones"
 }

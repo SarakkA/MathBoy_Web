@@ -1,11 +1,11 @@
 import { LOGICAL_WIDTH as W } from "../config/settings.js";
 import { t } from "../core/i18n.js";
 import { ONLINE } from "../config/edition.js";
-import { MenuButton } from "./menuBackground.js";
+import { shadedBall, shadowText } from "../core/utils.js";
 
-/* Riquadro EXTRA del menu: una modalita' alla volta, grande al centro con la descrizione,
- * la precedente e la successiva piccole e spente ai lati, frecce (anche da tastiera).
- * Toccare una vicina scorre, toccare quella al centro la avvia. */
+/* Riquadro EXTRA del menu, a vetrina: la modalita' scelta e' una cartolina grande al centro
+ * con la descrizione sotto, le altre si allontanano ai lati. Frecce (anche da tastiera).
+ * Toccare una vicina la porta al centro, toccare quella al centro la avvia. */
 
 // descrizione: chiave web.d.<id>
 // online: spenta ("Work in progress") nella versione itch; proto: li' non compare proprio
@@ -25,9 +25,27 @@ const isOff = (m) => Boolean(m.online) && !ONLINE;
 
 const IDLE = 0x6464c8;
 const HOVER = 0xc8c832;
-const BIG_W = 156;
-const SIDE_W = 104;
-const GAP = 14;
+const OFF = 0x505050;
+const OFF_HOT = 0x828282;
+
+// cartolina: mappa della modalita' e fascia col nome
+const CARD_W = 120;
+const CARD_H = 52;
+const STRIP = 15;
+const VISIBLE = 2.4;       // quante se ne vedono per lato (l'ultima sta svanendo)
+
+// mappa, colore della pallina e simbolo di ogni modalita' ("heart" e "triangle" sono disegni)
+const LOOK = {
+  survivor: { map: "survivor_map", color: 0xd24646, sign: "heart" },
+  mp: { map: "versus_map", color: 0xe08a2e, sign: "VS" },
+  systems: { map: "Sistemi_map", color: 0x3c8cdc, sign: "xy" },
+  one_minute: { map: "Freestyle_map", color: 0xc8a01e, sign: "60" },
+  parametric: { map: "Letterale_map", color: 0x9650c8, sign: "ab" },
+  mirror: { map: "Specchio_map", color: 0x28a0a0, sign: "<>" },
+  training: { map: "Training_map", color: 0x50a03c, sign: "+1" },
+  powers: { map: "Letterale_map", color: 0xc85096, sign: "x2" },
+  geometry: { map: "Geometria_map", color: 0x5a6ec8, sign: "triangle" },
+};
 
 /** freccia a triangolo con ombra; si accende al passaggio del mouse.
  *  dir: -1 sinistra, 1 destra; con vertical -1 su, 1 giu' */
@@ -83,79 +101,127 @@ export class Arrow {
   }
 }
 
-export default class ExtraCarousel {
-  /** opts: { extraOpen, onPick(mode), onError(text) } */
+/** pezzo centrale della mappa, rimpicciolito della meta' */
+function thumb(scene, map, w, h) {
+  const key = `thumb_${map}`;
+  if (!scene.textures.exists(key)) {
+    const src = scene.textures.get(`map_${map}`).getSourceImage();
+    const tex = scene.textures.createCanvas(key, w, h);
+    tex.context.drawImage(src, (src.width - w * 2) / 2, (src.height - h * 2) / 2, w * 2, h * 2, 0, 0, w, h);
+    tex.refresh();
+  }
+  return key;
+}
+
+const N = MODES.length;
+/** distanza piu' corta girando in tondo: l'ultima modalita' e' accanto alla prima */
+const around = (d) => { const r = ((d % N) + N) % N; return r > N / 2 ? r - N : r; };
+
+export default class ExtraShowcase {
+  /** y: centro delle cartoline. opts: { extraOpen, onPick(mode), onError(text) } */
   constructor(scene, y, { extraOpen, onPick, onError }) {
     this.scene = scene;
     this.y = y;
     this.extraOpen = extraOpen;
     this.onPick = onPick;
     this.onError = onError;
-    this.i = 0;
-    this.buttons = [];
-    const desc = (d, color) => scene.add.bitmapText(W / 2 + d, y + 44 + d, "gold10", "").setOrigin(0.5).setTint(color);
-    this.descShadow = desc(1, 0x191919);
-    this.desc = desc(0, 0xe6e6f0);
-    this.count = scene.add.bitmapText(W / 2 + BIG_W / 2 + GAP + SIDE_W / 2, y + 44, "gold10", "").setOrigin(0.5).setTint(0x9a9ab4);
-    const reach = BIG_W / 2 + GAP + SIDE_W + 18;
-    this.arrows = [
-      new Arrow(scene, W / 2 - reach, y + 16, -1, () => this.turn(-1)),
-      new Arrow(scene, W / 2 + reach, y + 16, 1, () => this.turn(1)),
-    ];
-    this.show(0);
+    this.sel = 0;
+    this.pos = 0; // modalita' al centro: insegue sel, con la virgola mentre scorre
+    this.root = scene.add.container(0, 0);
+    this.cards = MODES.map((m, i) => this.makeCard(m, i));
+    this.desc = shadowText(scene, W / 2, y + 39, "gold10", "", 0xe6e6f0).setOrigin(0.5, 0.5);
+    this.arrows = [-1, 1].map((d) => new Arrow(scene, W / 2 + d * 250, y, d, () => this.turn(d)));
+    this.showDesc();
+    this.place();
   }
 
-  modeButton(m, x, y, w, h, font) {
-    const btn = new MenuButton(this.scene, x, y, w, h, t(m.label), { active: this.extraOpen && !isOff(m), font });
-    btn.mode = m;
-    return btn;
+  isActive(m) { return this.extraOpen && !isOff(m); }
+
+  makeCard(m, i) {
+    const { scene } = this;
+    const active = this.isActive(m);
+    const box = scene.add.container(0, 0);
+    const text = (x, y, font, str) => {
+      const shadow = scene.add.bitmapText(x + 1, y + 1, font, str).setOrigin(0.5).setTint(0x191919);
+      const main = scene.add.bitmapText(x, y, font, str).setOrigin(0.5);
+      const fit = Math.min(1, (CARD_W - 4) / main.width);
+      box.add([shadow.setScale(fit), main.setScale(fit)]);
+    };
+    const look = LOOK[m.id];
+    const cy = -STRIP / 2; // centro della mappa, sopra la fascia col nome
+    const frame = scene.add.rectangle(0, 0, CARD_W + 4, CARD_H + 4, IDLE);
+    const map = scene.add.image(0, cy, thumb(scene, look.map, CARD_W, CARD_H - STRIP));
+    if (!active) map.setTint(0x666666);
+    const color = active ? look.color : 0x6e6e6e;
+    box.add([
+      scene.add.rectangle(3, 3, CARD_W + 4, CARD_H + 4, 0x000000, 90 / 255), frame, map,
+      scene.add.image(0, cy, shadedBall(scene, `extra_ball_${color}`, 13, color)),
+    ]);
+    if (look.sign === "heart") {
+      box.add(scene.add.image(0, cy, "heart").setDisplaySize(16, 16));
+    } else if (look.sign === "triangle") {
+      box.add(scene.add.graphics()
+        .lineStyle(2, 0x191919).strokeTriangle(-6, cy + 7, 8, cy + 7, 1, cy - 6)
+        .lineStyle(2, 0xffffff).strokeTriangle(-7, cy + 6, 7, cy + 6, 0, cy - 7));
+    } else if (look.sign === "x2") {
+      text(-3, cy + 1, "gold12", "x");
+      text(5, cy - 4, "gold10", "2");
+    } else text(0, cy, "gold12", look.sign);
+    text(0, (CARD_H - STRIP) / 2 + 1, "gold12", t(m.label));
+    this.root.add(box);
+    return { mode: m, i, active, box, frame, far: 0, rect: new Phaser.Geom.Rectangle() };
   }
 
-  turn(dir) {
-    this.i = (this.i + dir + MODES.length) % MODES.length;
+  turn(dir) { this.select(this.sel + dir); }
+
+  select(i) {
+    this.sel = (i + N) % N;
     this.scene.blip.play();
-    this.show(dir);
+    this.showDesc();
   }
 
-  show(dir) {
-    this.buttons.forEach((b) => b.destroy());
-    const n = MODES.length;
-    const at = (k) => MODES[(this.i + k + n) % n];
-    const big = this.modeButton(at(0), W / 2 - BIG_W / 2, this.y, BIG_W, 34, "gold16");
-    const left = this.modeButton(at(-1), W / 2 - BIG_W / 2 - GAP - SIDE_W, this.y + 7, SIDE_W, 22, "gold10");
-    const right = this.modeButton(at(1), W / 2 + BIG_W / 2 + GAP, this.y + 7, SIDE_W, 22, "gold10");
-    left.side = -1;
-    right.side = 1;
-    const buttons = [left, right, big];
-    this.buttons = buttons;
-    // i bottoni entrano scivolando dalla parte della freccia; le vicine restano spente
-    const base = buttons.map((b) => b.rect.x);
-    const place = (k) => buttons.forEach((b, j) => {
-      if (b.text.active) b.moveTo(base[j] + dir * 24 * k, b.rect.y).setAlpha((1 - k) * (b.side ? 0.6 : 1));
-    });
-    place(dir ? 1 : 0);
-    if (dir) this.scene.tweens.addCounter({ from: 1, to: 0, duration: 180, ease: "Quad.Out", onUpdate: (tw) => place(tw.getValue()) });
-    const d = isOff(at(0)) ? t("web.wip") : t(`web.d.${at(0).id}`);
-    this.desc.setText(d);
-    this.descShadow.setText(d);
-    this.count.setText(`${this.i + 1}/${n}`);
+  showDesc() {
+    const m = MODES[this.sel];
+    this.desc.setText(isOff(m) ? t("web.wip") : t(`web.d.${m.id}`));
+  }
+
+  /** ogni cartolina al suo posto: piu' e' lontana dal centro, piu' e' piccola e trasparente */
+  place() {
+    for (const c of this.cards) {
+      const d = around(c.i - this.pos);
+      const far = Math.abs(d);
+      const x = W / 2 + Math.sign(d) * (far < 1 ? far * 104 : 104 + (far - 1) * 72);
+      const scale = Math.max(0.4, 1 - far * 0.23);
+      const [w, h] = [(CARD_W + 4) * scale, (CARD_H + 4) * scale];
+      const chosen = c.i === this.sel;
+      c.far = far;
+      c.box.setPosition(Math.round(x), this.y).setScale(scale).setVisible(far <= VISIBLE)
+        .setAlpha(Phaser.Math.Clamp(1.25 - far * 0.35, 0, 1));
+      c.frame.setFillStyle(c.active ? (chosen ? HOVER : IDLE) : (chosen ? OFF_HOT : OFF));
+      c.rect.setTo(x - w / 2, this.y - h / 2, w, h);
+    }
+    // le piu' vicine al centro stanno davanti
+    [...this.cards].sort((a, b) => b.far - a.far).forEach((c) => this.root.bringToTop(c.box));
   }
 
   handlePointer(p) {
     const a = this.arrows.find((x) => x.contains(p.x, p.y));
     if (a) { a.press(); return true; }
-    const b = this.buttons.find((x) => x.contains(p.x, p.y));
-    if (!b) return false;
-    if (b.side) this.turn(b.side);
-    else if (b.active) this.onPick(b.mode);
-    else this.onError(t(isOff(b.mode) ? "web.wip" : "web.locked_extra"));
+    const [c] = this.cards.filter((x) => x.far <= VISIBLE && x.rect.contains(p.x, p.y)).sort((x, y) => x.far - y.far);
+    if (!c) return false;
+    if (c.i !== this.sel) this.select(c.i);
+    else if (c.active) this.onPick(c.mode);
+    else this.onError(t(isOff(c.mode) ? "web.wip" : "web.locked_extra"));
     return true;
   }
 
   key(dir) { this.turn(dir); }
 
   update(dt, pointer, isTouch) {
-    this.buttons.forEach((b) => b.update(dt, pointer, isTouch));
     this.arrows.forEach((a) => a.update(dt, pointer, isTouch));
+    const d = around(this.sel - this.pos);
+    if (d === 0) return;
+    this.pos = Math.abs(d) < 0.002 ? this.sel : this.pos + d * Math.min(1, dt * 9);
+    this.place();
   }
 }

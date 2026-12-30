@@ -11,7 +11,7 @@ export const IS_ITCH = (asked || BUILD) === "itch";
 /** classifica e multiplayer: nella versione itch non parte nessuna richiesta di rete */
 export const ONLINE = !IS_ITCH;
 /** versione mostrata nel menu di itch: da alzare a ogni zip caricato */
-export const VERSION = "0.2";
+export const VERSION = "0.3";
 /** modulo di feedback (itch). Vuoto = il bottone Feedback non compare */
 export const FEEDBACK_URL = "";
 

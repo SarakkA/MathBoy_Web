@@ -7,7 +7,7 @@ import { IS_ITCH, ONLINE, VERSION, hasFeedback, openFeedback } from "../config/e
 import { newRun } from "../core/run.js";
 import { shadowText } from "../core/utils.js";
 import MenuBackground, { MenuButton } from "../ui/menuBackground.js";
-import ExtraCarousel from "../ui/extraMenus.js";
+import ExtraShowcase from "../ui/extraMenus.js";
 import ShopPanel from "../ui/ShopPanel.js";
 import { mySkin, palettes } from "../core/outfit.js";
 import SettingsPanel, { makeGearTexture } from "../ui/SettingsPanel.js";
@@ -16,9 +16,8 @@ import { changeScene } from "../ui/transitions.js";
 const BTN_W = 80;
 const BTN_H = 30;
 const SPACING_X = 20;
-const SPACING_Y = 40;
 const START_Y = H / 2;
-const EXTRA_Y = START_Y + BTN_H + SPACING_Y;
+const EXTRA_Y = START_Y + BTN_H + 52; // centro delle cartoline
 // personaggio in alto a sinistra che guarda il mouse (menu_state.py animate_skin)
 // multiplayer online: la coop si spegne qui se serve
 const COOP_READY = true;
@@ -99,8 +98,8 @@ export default class MenuScene extends Phaser.Scene {
     }
 
     // riquadro EXTRA: si sblocca finendo la storia (mondo Equazioni)
-    shadowText(this, W / 2, EXTRA_Y - 10, "gold12", t("menu.extra")).setOrigin(0.5, 1);
-    this.extraUi = new ExtraCarousel(this, EXTRA_Y, {
+    shadowText(this, W / 2, EXTRA_Y - 34, "gold12", t("menu.extra")).setOrigin(0.5, 1);
+    this.extraUi = new ExtraShowcase(this, EXTRA_Y, {
       extraOpen: isUnlocked("EXTRA"),
       onPick: (m) => this.startMode(m.scene),
       onError: (text) => this.showError(text),
@@ -128,8 +127,8 @@ export default class MenuScene extends Phaser.Scene {
       : null;
     if (IS_ITCH) shadowText(this, W - 6, H - 6, "gold10", `v${VERSION}`).setOrigin(1, 1);
 
-    // messaggi (mondo bloccato, in arrivo...) tra le modalita' in prova e i bottoni in basso
-    this.error = this.add.bitmapText(W / 2, bottomY - 11, "gold12", "").setOrigin(0.5).setTint(0xff4040);
+    // messaggi (mondo bloccato, in arrivo...): per due secondi prendono il posto della descrizione
+    this.error = this.add.bitmapText(W / 2, bottomY - 19, "gold12", "").setOrigin(0.5).setTint(0xff4040);
     this.errorTimer = 0;
 
     // tenere premuto per 2 secondi il titolo "MathBoy" (anche col dito) o il tasto T sblocca
@@ -344,6 +343,7 @@ export default class MenuScene extends Phaser.Scene {
     else this.gear.clearTint();
     if (this.mpPanel) this.mpPanel.buttons.forEach((b) => b.update(dt, pointer, this.isTouch));
 
+    this.extraUi.desc.setVisible(this.errorTimer <= 0);
     if (this.errorTimer > 0) {
       this.errorTimer -= dt;
       if (this.errorTimer <= 0) this.error.setText("");
