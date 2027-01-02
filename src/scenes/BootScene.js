@@ -24,6 +24,7 @@ export default class BootScene extends Phaser.Scene {
       this.load.spritesheet(key, `assets/sprites/${file}`, { frameWidth: w, frameHeight: h });
     sheet("player", "player_sprite_sheet.png", 48);
     sheet("skeleton", "skeleton.png", 48); // nemico della modalita' Specchio
+    sheet("slime", "slime.png", 32);       // Potenze e radici (Marcher.js)
     for (const who of ["woman", "male"]) {
       for (const anim of ["idle", "walk", "death"]) sheet(`${who}_${anim}`, `${who}_${anim}.png`, 48, 64);
     }

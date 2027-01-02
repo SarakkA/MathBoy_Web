@@ -68,10 +68,10 @@ const view = (rows) => rows.map((r) => `${r.name} ${r.grade} ${r.seconds}`);
 assert.deepStrictEqual(view(await topZ()), ["Ada 8 80", "Bob 8 90"]);
 
 // peggio o uguale: non si scrive. Meglio: si scrive e sostituisce la riga in cache
-assert.strictEqual(await sendScore("Bob", MODE.Z, { grade: 8, seconds: 90 }, { ranking: Z }), false);
-assert.strictEqual(await sendScore("Bob", MODE.Z, { grade: 7, seconds: 10 }, { ranking: Z }), false);
+assert.strictEqual(await sendScore("Bob", MODE.Z, { grade: 8, seconds: 90 }, { ranking: Z }), "beaten");
+assert.strictEqual(await sendScore("Bob", MODE.Z, { grade: 7, seconds: 10 }, { ranking: Z }), "beaten");
 assert.strictEqual(writes(), 0);
-assert.strictEqual(await sendScore("Bob", MODE.Z, { grade: 8, seconds: 70 }, { ranking: Z }), true);
+assert.strictEqual(await sendScore("Bob", MODE.Z, { grade: 8, seconds: 70 }, { ranking: Z }), "saved");
 log = [];
 assert.deepStrictEqual(view(await topZ()), ["Bob 8 70", "Ada 8 80"]);
 assert.deepStrictEqual(log, [], "la classifica in cache non si rilegge");
@@ -84,15 +84,15 @@ assert.strictEqual(await pos("Ada", 9, 300), 1);
 
 // tempo (crescente), e lo stesso nome in un'altra modalita' non c'entra
 const S = { field: "seconds", dir: "ASCENDING" };
-assert(await sendScore("Bob", MODE.SYSTEMS, { seconds: 200 }, { ranking: S }));
-assert(!(await sendScore("Bob", MODE.SYSTEMS, { seconds: 250 }, { ranking: S })));
-assert(await sendScore("Bob", MODE.SYSTEMS, { seconds: 150 }, { ranking: S }));
+assert.strictEqual(await sendScore("Bob", MODE.SYSTEMS, { seconds: 200 }, { ranking: S }), "saved");
+assert.strictEqual(await sendScore("Bob", MODE.SYSTEMS, { seconds: 250 }, { ranking: S }), "beaten");
+assert.strictEqual(await sendScore("Bob", MODE.SYSTEMS, { seconds: 150 }, { ranking: S }), "saved");
 
 // coop: conta la coppia. Con un altro compagno e' un'altra squadra
 const C = { field: "teamKills" };
-assert(await sendScore("Ada", MODE.COOP, { mate: "Bob", teamKills: 10 }, { id: "c1", ranking: C }));
-assert(!(await sendScore("Ada", MODE.COOP, { mate: "Bob", teamKills: 10 }, { id: "c1", ranking: C })));
-assert(await sendScore("Ada", MODE.COOP, { mate: "Cleo", teamKills: 5 }, { id: "c2", ranking: C }));
+assert.strictEqual(await sendScore("Ada", MODE.COOP, { mate: "Bob", teamKills: 10 }, { id: "c1", ranking: C }), "saved");
+assert.strictEqual(await sendScore("Ada", MODE.COOP, { mate: "Bob", teamKills: 10 }, { id: "c1", ranking: C }), "beaten");
+assert.strictEqual(await sendScore("Ada", MODE.COOP, { mate: "Cleo", teamKills: 5 }, { id: "c2", ranking: C }), "saved");
 assert.strictEqual((await getTop(MODE.COOP, "teamKills")).length, 2);
 
 // uno che riempie la prima pagina non nasconde gli altri; pari merito a cavallo di due pagine
@@ -109,7 +109,7 @@ assert.deepStrictEqual(log, ["count"]);
 
 // rete giu': niente errori
 down = true;
-assert.strictEqual(await sendScore("Zoe", MODE.QX, { grade: 7, seconds: 9 }, { ranking: Z }), false);
+assert.strictEqual(await sendScore("Zoe", MODE.QX, { grade: 7, seconds: 9 }, { ranking: Z }), "failed");
 assert.strictEqual(await getTop(MODE.QX, "grade"), null);
 assert.strictEqual(await getPosition(MODE.QX, "grade", 7), null);
 console.log("leaderboard: ok");

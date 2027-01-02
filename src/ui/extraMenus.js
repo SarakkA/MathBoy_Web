@@ -1,6 +1,6 @@
 import { LOGICAL_WIDTH as W } from "../config/settings.js";
 import { t } from "../core/i18n.js";
-import { ONLINE } from "../config/edition.js";
+import { IS_ITCH, ONLINE } from "../config/edition.js";
 import { shadedBall, shadowText } from "../core/utils.js";
 
 /* Riquadro EXTRA del menu, a vetrina: la modalita' scelta e' una cartolina grande al centro
@@ -8,7 +8,7 @@ import { shadedBall, shadowText } from "../core/utils.js";
  * Toccare una vicina la porta al centro, toccare quella al centro la avvia. */
 
 // descrizione: chiave web.d.<id>
-// online: spenta ("Work in progress") nella versione itch; proto: li' non compare proprio
+// online: "Work in progress" se il multiplayer e' spento
 export const MODES = [
   { id: "survivor", label: "Survivor", scene: "Survivor" },
   { id: "mp", label: "MultiPlayer", scene: "MP", online: true },
@@ -17,9 +17,9 @@ export const MODES = [
   { id: "parametric", label: "menu.btn.literal", scene: "Parametric" },
   { id: "mirror", label: "web.mirror", scene: "Mirror" },
   { id: "training", label: "web.training", scene: "Training" },
-  { id: "powers", label: "web.powers", scene: "Powers", proto: true },
-  { id: "geometry", label: "web.geometry", scene: "Geometry", proto: true },
-].filter((m) => ONLINE || !m.proto);
+  { id: "powers", label: "web.powers", scene: "PowersTower" },
+  { id: "geometry", label: "web.geometry", scene: "Geometry" },
+];
 
 const isOff = (m) => Boolean(m.online) && !ONLINE;
 
@@ -182,7 +182,9 @@ export default class ExtraShowcase {
 
   showDesc() {
     const m = MODES[this.sel];
-    this.desc.setText(isOff(m) ? t("web.wip") : t(`web.d.${m.id}`));
+    // su itch il multiplayer e' in beta e i giocatori pochi: meglio dire di portare un amico
+    const key = m.online && IS_ITCH ? `web.d.${m.id}_beta` : `web.d.${m.id}`;
+    this.desc.setText(t(isOff(m) ? "web.wip" : key));
   }
 
   /** ogni cartolina al suo posto: piu' e' lontana dal centro, piu' e' piccola e trasparente */

@@ -1,7 +1,7 @@
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from "./config/settings.js";
 import { keepGameFitted } from "./core/viewport.js";
 import { startMusic } from "./core/music.js";
-import { ONLINE } from "./config/edition.js";
+import { ONLINE, RANKING } from "./config/edition.js";
 import { applyVolume } from "./core/audio.js";
 import BootScene from "./scenes/BootScene.js";
 import IntroScene from "./scenes/IntroScene.js";
@@ -17,7 +17,7 @@ import OneMinuteScene from "./scenes/OneMinuteScene.js";
 import SystemScene from "./scenes/SystemScene.js";
 import MirrorScene from "./scenes/MirrorScene.js";
 import TrainingScene from "./scenes/TrainingScene.js";
-import PowersScene from "./scenes/PowersScene.js";
+import PowersTowerScene from "./scenes/PowersTowerScene.js";
 import GeometryScene from "./scenes/GeometryScene.js";
 import OnlineLobbyScene from "./scenes/OnlineLobbyScene.js";
 import VersusScene from "./scenes/VersusScene.js";
@@ -45,8 +45,9 @@ window.game = new Phaser.Game({
     mouse: { preventDefaultWheel: true },
     activePointers: 3, // multitocco: joystick + bottone insieme
   },
-  scene: [BootScene, IntroScene, MenuScene, LevelScene, BossScene, SurvivorScene, ParametricScene, OneMinuteScene, SystemScene, MirrorScene, TrainingScene, PowersScene, GeometryScene, StatsScene, CreditsScene,
-    ...(ONLINE ? [OnlineLobbyScene, VersusScene, CoopScene, RankScene] : []), // spente nella versione itch
+  scene: [BootScene, IntroScene, MenuScene, LevelScene, BossScene, SurvivorScene, ParametricScene, OneMinuteScene, SystemScene, MirrorScene, TrainingScene, PowersTowerScene, GeometryScene, StatsScene, CreditsScene,
+    ...(ONLINE ? [OnlineLobbyScene, VersusScene, CoopScene] : []),
+    ...(RANKING ? [RankScene] : []), // classifica (edition.js)
     PauseScene, // disegnata sopra la partita
     TransitionScene], // ultima: le transizioni coprono tutto
 });

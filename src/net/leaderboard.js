@@ -1,16 +1,18 @@
 // Classifica online su Firestore, la stessa del gioco desktop
 // (MathBoy2/src/utils/firebase.py, FirebaseLeaderboard): raccolta "scores",
 // un documento per partita con name, mode, createdAt e le statistiche della modalita'.
+// I gruppi (RANK_GROUP, per ora solo itch) hanno una raccolta "scores" ciascuno, dentro
+// groups/<gruppo>: stesso nome, quindi valgono gli stessi indici composti.
 //
 // Solo REST con fetch, niente SDK Firebase: niente CDN (le reti scolastiche spesso
 // li bloccano) e niente dipendenze. Chi puo' scrivere cosa lo decidono le regole
 // (MathBoy2/tools/firestore.rules): solo aggiunte, con campi e limiti controllati.
 // Il project ID non e' un segreto: sta in ogni client, desktop compreso.
 
-import { ONLINE } from "../config/edition.js";
+import { RANKING, RANK_GROUP } from "../config/edition.js";
 
 const PROJECT_ID = "mathboy2-38ef3";
-const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents${RANK_GROUP ? `/groups/${RANK_GROUP}` : ""}`;
 const TIMEOUT_MS = 5000;
 // Le letture si pagano a documento: una classifica letta resta buona 10 minuti, anche
 // ricaricando la pagina (localStorage). I propri punteggi ci entrano subito (sendScore),
@@ -18,7 +20,7 @@ const TIMEOUT_MS = 5000;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 // oltre il TTL una classifica si rilegge, ma resta da mostrare se Firestore non risponde
 const CACHE_KEEP_MS = 24 * 60 * 60 * 1000;
-const STORAGE_KEY = "mathboy.rankCache2"; // 2: un giocatore per riga
+const STORAGE_KEY = `mathboy.rankCache2${RANK_GROUP ? `.${RANK_GROUP}` : ""}`; // 2: un giocatore per riga
 // In classifica ogni giocatore compare una volta, col risultato migliore: nel database pero'
 // possono esserci suoi punteggi piu' bassi (partite vecchie, desktop). Si leggono i primi
 // PAGE documenti e si va avanti solo se tolti i doppioni non bastano.
@@ -94,7 +96,7 @@ function insertIntoCache(mode, row) {
 }
 
 async function post(url, body) {
-  if (!ONLINE) throw new Error("classifica spenta in questa edizione");
+  if (!RANKING) throw new Error("classifica spenta in questa edizione");
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
@@ -153,21 +155,23 @@ async function alreadyBeaten(row, { field, dir = "DESCENDING", then }) {
 }
 
 /** Invia il punteggio di una partita. Non lancia mai: se la rete o le regole
- *  lo rifiutano, la partita va avanti lo stesso. Ritorna true se e' stato salvato.
+ *  lo rifiutano, la partita va avanti lo stesso. Ritorna com'e' andata: "saved", "beaten"
+ *  (in classifica c'e' gia' un suo risultato almeno altrettanto buono), "local" (prova in
+ *  locale, non inviato), "failed" (rete o regole) oppure "off" (classifica spenta).
  *  `id`: ID fisso del documento. Serve quando la stessa partita la inviano piu' client
  *  (coop: tutti e due i giocatori): il primo la crea, gli altri ricevono 409 (esiste gia')
  *  e le regole non permettono di sovrascriverla.
  *  `ranking` = { field, dir, then }, l'ordine della classifica: se c'e', si scrive solo un
- *  risultato migliore di quelli gia' salvati dallo stesso giocatore (altrimenti ritorna false). */
+ *  risultato migliore di quelli gia' salvati dallo stesso giocatore (altrimenti ritorna "beaten"). */
 export async function sendScore(name, mode, stats, { id, ranking } = {}) {
-  if (!ONLINE || !name) return false;
+  if (!RANKING || !name) return "off";
   if (LOCAL_TEST) {
     console.info(`Classifica (test in locale, non inviato): ${mode}`, stats);
-    return false;
+    return "local";
   }
   if (ranking) {
     try {
-      if (await alreadyBeaten({ name, mode, ...stats }, ranking)) return false;
+      if (await alreadyBeaten({ name, mode, ...stats }, ranking)) return "beaten";
     } catch { /* nel dubbio si invia: i doppioni li toglie comunque la lettura */ }
   }
   const fields = {
@@ -184,11 +188,11 @@ export async function sendScore(name, mode, stats, { id, ranking } = {}) {
     // gia' salvata da un altro client: per chi guarda e' come averla salvata
     if (!(id && e.status === 409)) {
       console.warn(`Classifica: punteggio ${mode} non inviato (${e.message || e})`);
-      return false;
+      return "failed";
     }
   }
   insertIntoCache(mode, { name, mode, ...stats });
-  return true;
+  return "saved";
 }
 
 /** Classifica di una modalita' senza doppioni, dalla cache o da Firestore.
@@ -247,7 +251,7 @@ async function loadBoard(mode, field, dir, then, want) {
  *  la classifica non e' raggiungibile e non c'e' niente in cache.
  *  Attenzione: Firestore esclude i documenti a cui manca un campo dell'ordinamento. */
 export async function getTop(mode, field, dir = "DESCENDING", limit = 8, then = null) {
-  if (!ONLINE) return null;
+  if (!RANKING) return null;
   const board = await loadBoard(mode, field, dir, then, limit);
   return board && board.rows.slice(0, limit);
 }
@@ -263,7 +267,7 @@ export async function getTop(mode, field, dir = "DESCENDING", limit = 8, then = 
  *
  *  `then` = [campo, verso, valore]: spareggio, come in getTop. */
 export async function getPosition(mode, field, value, dir = "DESCENDING", then = null, player = null) {
-  if (!ONLINE) return null;
+  if (!RANKING) return null;
   const finite = (v) => typeof v === "number" && Number.isFinite(v);
   if (!finite(value) || (then && !finite(then[2]))) return null;
   const board = await loadBoard(mode, field, dir, then, 8);

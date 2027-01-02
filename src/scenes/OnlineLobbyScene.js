@@ -19,6 +19,10 @@ const DEFAULT_MAP = "multiplayer_map";
 
 const MODES = ["pvp", "coop", "arena"];
 const TITLES = { pvp: "lobby.mode_versus", coop: "lobby.mode_coop", arena: "web.mode_arena" };
+// server pieno: nuovo tentativo ogni 10 s, piu' un po' di caso perche' chi aspetta non
+// riprovi tutto nello stesso istante
+const RETRY_MS = 10000;
+const RETRY_JITTER_MS = 2000;
 const CAPACITY = { pvp: 2, coop: 2, arena: 5 };
 
 /** Coda online (online_state.py + lobby_state.py): connessione al server, nome e
@@ -76,6 +80,7 @@ export default class OnlineLobbyScene extends Phaser.Scene {
     this.started = false;
     this.animT = 0;
     this.net = null;
+    this.retryAt = null;     // server pieno: istante del prossimo tentativo
     this.chosenMap = this.mode === "pvp" ? VERSUS_MAP : DEFAULT_MAP;
     // la mappa su cui si gioca davvero la dice il server (MAP); un server vecchio non
     // la manda, e allora si resta su quella di sempre
@@ -84,8 +89,25 @@ export default class OnlineLobbyScene extends Phaser.Scene {
   }
 
   connect() {
-    this.status.setText(t("online.connecting"));
+    // riprovando resta scritto "server pieno": niente sfarfallio fra i due messaggi
+    if (this.retryAt === null) this.status.setText(t("online.connecting"));
+    else this.count.setText(t("online.connecting"));
+    this.retryAt = null;
     this.net = new Connection();
+  }
+
+  /** server pieno: conto alla rovescia, poi si riprova da soli. L'orologio e' quello vero:
+   *  in una scheda in background il ciclo di Phaser si ferma e al ritorno si riprova subito */
+  waitForSeat() {
+    const now = performance.now();
+    if (this.retryAt === null) {
+      this.retryAt = now + RETRY_MS + Math.random() * RETRY_JITTER_MS;
+      this.status.setText(t("web.server_full"));
+      this.status.main.setTint(0xffc800);
+      this.hint.setText(t("web.server_full_hint"));
+    }
+    if (now >= this.retryAt) this.connect();
+    else this.count.setText(t("web.retry_in", { v: Math.ceil((this.retryAt - now) / 1000) }));
   }
 
   leave() {
@@ -102,7 +124,12 @@ export default class OnlineLobbyScene extends Phaser.Scene {
     this.animT += dt;
     if (this.leaving || this.started || !this.net) return;
 
+    if (this.net.status === "closed" && this.net.full && this.myId === null) {
+      this.waitForSeat();
+      return;
+    }
     if (this.net.status === "closed") {
+      this.hint.setText("");
       this.status.setText(this.myId === null ? t("online.conn_failed") : t("web.net_lost"));
       this.status.main.setTint(0xff6060);
       this.count.setText(this.myId === null ? t("web.server_off") : "");
@@ -114,6 +141,8 @@ export default class OnlineLobbyScene extends Phaser.Scene {
       const [type, ...f] = msgs[i];
       if (type === "ID") {
         this.myId = Number(f[0]);
+        this.status.main.clearTint();
+        this.hint.setText("");
         const profile = getProfile();
         // quinto campo: l'arena (solo versus; il server la ignora in coop)
         this.net.send("NAME", profile.name || "Player", profile.skin || 0, this.mode, this.chosenMap);

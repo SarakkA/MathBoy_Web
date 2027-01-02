@@ -18,19 +18,23 @@ export function serverUrl() {
   return fromQuery || ONLINE_SERVER_URL;
 }
 
+// codice con cui il ponte rifiuta chi arriva quando i posti sono finiti (ws_bridge.py, MAX_TOTAL)
+const CLOSE_FULL = 1013;
+
 export default class Connection {
   constructor(url = serverUrl()) {
     this.url = url;
     this.queue = [];
     this.status = "connecting"; // connecting | open | closed
     this.closeReason = "";
+    this.full = false;          // chiusa perche' il server e' pieno
     this.ping = null;           // ms, dall'ultimo PONG
     this.ws = null;
     this.open();
   }
 
   open() {
-    if (!ONLINE) { this.status = "closed"; return; } // versione itch: nessuna connessione
+    if (!ONLINE) { this.status = "closed"; return; } // multiplayer spento: nessuna connessione
     let ws;
     try {
       ws = new WebSocket(this.url);
@@ -57,6 +61,7 @@ export default class Connection {
     ws.onclose = (ev) => {
       this.status = "closed";
       this.closeReason = ev.reason || "";
+      this.full = ev.code === CLOSE_FULL;
     };
     ws.onerror = () => { /* segue sempre onclose */ };
   }

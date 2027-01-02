@@ -29,9 +29,7 @@ export default class Hud {
 
     // cuori in alto a sinistra (level_Z.py: pos = (10 + i*20, 25))
     this.hearts = [];
-    for (let i = 0; i < run.lives; i++) {
-      this.hearts.push(fixed(scene.add.image(10 + i * 20, 25, "heart").setOrigin(0)));
-    }
+    this.setHearts(run.lives);
 
     // monete
     fixed(scene.add.image(11, 50, "coin", 0).setOrigin(0, 0.5)).setVisible(coins);
@@ -173,6 +171,16 @@ export default class Hud {
   toggleFps() {
     this.fps.setVisible(!this.fps.visible);
     this.scene.registry.set("showFps", this.fps.visible);
+  }
+
+  /** n cuori pieni (Potenze e radici li rimette a ogni ondata) */
+  setHearts(n) {
+    for (const heart of this.hearts) {
+      this.scene.tweens.killTweensOf(heart);
+      heart.destroy();
+    }
+    this.hearts = Array.from({ length: n },
+      (_, i) => this.fixed(this.scene.add.image(10 + i * 20, 25, "heart").setOrigin(0)));
   }
 
   blinkHeart(index) {

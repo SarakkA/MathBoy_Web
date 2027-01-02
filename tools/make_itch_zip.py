@@ -3,7 +3,7 @@
     python tools/make_itch_zip.py
 
 Dentro ci sono solo i file del gioco (index.html, assets, lib, src). Nella copia, e solo li',
-edition.js passa da "web" a "itch": classifica e multiplayer spenti (src/config/edition.js).
+edition.js passa da "web" a "itch": extra aperti, musica, multiplayer in beta (src/config/edition.js).
 """
 
 import re

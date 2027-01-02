@@ -135,5 +135,6 @@ export const ALL_MAPS = [
   "Specchio_map",    // Specchio (tools/make_mirror_map.py)
   "Training_map",    // Allenamento (tools/make_training_map.py)
   "Geometria_map",   // Geometria, in prova (tools/make_geometry_map.py)
+  "Potenze_map",     // Potenze e radici (tools/make_powers_map.py)
   "menu_map",
 ];

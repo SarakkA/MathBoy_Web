@@ -7,8 +7,8 @@ import { t } from "../core/i18n.js";
 import { formatDuration } from "../core/utils.js";
 import { computeAccuracy, computeGrade } from "../core/grade.js";
 import { completeWorld, addSurvivorResult, addParametricResult, addOneMinuteResult, getProfile } from "../core/profile.js";
-import { ONLINE, hasFeedback, openFeedback } from "../config/edition.js";
-import { sendScore, getPosition, MODE, LOCAL_TEST } from "../net/leaderboard.js";
+import { RANKING, hasFeedback, openFeedback } from "../config/edition.js";
+import { sendScore, getPosition, MODE } from "../net/leaderboard.js";
 import { newRun } from "../core/run.js";
 import { changeScene } from "../ui/transitions.js";
 import { MenuButton } from "../ui/menuBackground.js";
@@ -67,8 +67,8 @@ const gradeColor = (g) => (g < 6 ? 0xff5a5a : g < 8 ? 0xffd700 : 0x6cf07a);
 
 /** Riepilogo a fine partita (stats_state.py), che si scopre un pezzo alla volta:
  *  titolo che rimbalza e coriandoli, poi una statistica dopo l'altra (il numero conta
- *  fino al valore), il timbro del voto, record o mondo sbloccato, la posizione nella
- *  classifica online. Un click durante la comparsa la salta.
+ *  fino al valore), il timbro del voto, record o mondo sbloccato, il bottone per inviare il
+ *  punteggio alla classifica online (chi non vuole comparire non lo preme). Un click durante la comparsa la salta.
  *  Campagna: { run }  -> sblocca il mondo successivo, precisione e voto, classifica del mondo.
  *  Survivor: { mode: "survivor", score, runTime, level, kills } -> record e classifica.
  *  Parametrico: { mode: "parametric", score, runTime } -> record e classifica.
@@ -100,11 +100,13 @@ export default class StatsScene extends Phaser.Scene {
     this.skipped = false;
     this.leaving = false;
     this.position = undefined; // posizione in classifica: undefined = in attesa, null = nessuna
+    this.pendingScore = null;  // invio pronto, parte solo col bottone (submit)
+    this.sending = false;
 
     this.floaters = new Floaters(this);
     const r = this.buildResult(this.data_);
-    // versione itch: niente posizione, avvisi e bottone della classifica
-    if (!ONLINE) { r.ranking = null; r.rankNote = null; }
+    // classifica spenta: niente posizione, avvisi e bottoni
+    if (!RANKING) { r.ranking = null; r.rankNote = null; }
     this.result = r;
 
     // --- titolo e sottotitolo ---
@@ -187,15 +189,13 @@ export default class StatsScene extends Phaser.Scene {
       addBadge(t("stats.unlocked", { name: t(WORLD_LABELS[r.unlocked]) }), 0xffc800);
     }
 
-    // --- classifica online: posizione appena risponde Firestore ---
+    // --- classifica online: posizione dopo l'invio, appena risponde Firestore ---
     this.positionY = badgeY + (this.badges.length ? 2 : 0);
     this.positionText = this.shadowed(W / 2, this.positionY, "gold12", "", 0xb4c8ff).setAlpha(0);
     // partita non inviata (troppo corta): l'avviso prende il posto della posizione
-    const note = r.rankNote ?? (LOCAL_TEST && r.ranking ? t("web.rank_local") : null);
-    this.localNote = note
-      ? this.add.bitmapText(W / 2, this.positionY + (r.rankNote ? 0 : 15), "gold10", note).setOrigin(0.5).setTint(0x8080a0).setAlpha(0)
-      : null;
-    if (r.ranking && !r.rankNote) this.loadPosition(r.ranking);
+    // (e sotto, dopo il bottone, com'e' andato l'invio)
+    this.rankNote = this.add.bitmapText(W / 2, this.positionY, "gold10", r.rankNote ?? "")
+      .setOrigin(0.5).setTint(0x8080a0).setAlpha(0);
 
     // --- bottoni: menu, e classifica della modalita' se c'e' ---
     this.revealEnd = tNext + AFTER;
@@ -213,6 +213,14 @@ export default class StatsScene extends Phaser.Scene {
       this.buttons.push(new MenuButton(this, W / 2 + 5, by, 110, 30, "menu", { onClick: () => this.leave("Menu") }));
     } else {
       this.buttons.push(new MenuButton(this, W / 2 - 55, by, 110, 30, "menu", { onClick: () => this.leave("Menu") }));
+    }
+    // il punteggio non parte da solo: al posto della posizione c'e' il bottone per inviarlo
+    this.submitBtn = null;
+    if (r.ranking && this.pendingScore) {
+      this.submitBtn = new MenuButton(this, W / 2 - 75, this.positionY - 9, 150, 24, t("web.rank_submit"), {
+        onClick: () => this.sendPending(),
+      });
+      this.buttons.push(this.submitBtn);
     }
     if (hasFeedback()) {
       this.buttons.push(new MenuButton(this, W - 96, by, 86, 30, t("web.feedback"), { onClick: () => openFeedback(this) }));
@@ -317,8 +325,8 @@ export default class StatsScene extends Phaser.Scene {
     return c;
   }
 
-  /** testi, statistiche, record e classifica di ogni modalita'. Salva i record e invia il
-   *  punteggio (una volta sola per partita, senza aspettare la risposta) */
+  /** testi, statistiche, record e classifica di ogni modalita'. Salva i record in locale e
+   *  prepara il punteggio: alla classifica lo manda solo il giocatore, col bottone */
   buildResult(d) {
     const num = (key) => (v) => t(key, { v: v ?? "" });
     const r = { title: "", subtitle: "", rows: [], grade: null, newRecord: false, unlocked: null, ranking: null };
@@ -593,16 +601,39 @@ export default class StatsScene extends Phaser.Scene {
     return tNext;
   }
 
-  /** punteggio alla classifica online, una volta sola per partita */
+  /** prepara il punteggio per la classifica online: parte col bottone, una volta per partita */
   submit(mode, stats, ranking) {
     if (this.data_.submitted) return;
-    this.data_.submitted = true;
     // r.ranking e' gia' pronto: serve a non inviare un risultato peggiore del proprio record
-    sendScore(getProfile().name, mode, stats, { ranking });
+    this.pendingScore = () => sendScore(getProfile().name, mode, stats, { ranking });
+  }
+
+  /** bottone "Invia punteggio": a invio riuscito lascia il posto alla posizione, se la rete
+   *  non risponde resta li' per riprovare */
+  async sendPending() {
+    if (this.sending || !this.pendingScore) return;
+    this.sending = true;
+    this.blip.play();
+    this.submitBtn.active = false;
+    this.rankNote.setPosition(W / 2, this.positionY + 24).setText(t("web.rank_sending"));
+    const result = await this.pendingScore();
+    if (result !== "failed") this.data_.submitted = true; // anche se nel frattempo si e' usciti
+    if (!this.sys.isActive() || this.leaving) return;
+    this.sending = false;
+    if (result === "failed") {
+      this.submitBtn.active = true;
+      this.rankNote.setText(t("web.rank_failed"));
+      return;
+    }
+    this.pendingScore = null;
+    this.submitBtn.setVisible(false);
+    this.rankNote.setPosition(W / 2, this.positionY + 15)
+      .setText(t({ beaten: "web.rank_beaten", local: "web.rank_local" }[result] ?? "web.rank_sent"));
+    this.loadPosition(this.result.ranking);
   }
 
   /** coop: un documento per squadra, con i due nomi (in ordine alfabetico: name e mate).
-   *  Lo inviano tutti e due i giocatori con lo stesso ID, ricavato da nomi e statistiche
+   *  Lo possono inviare tutti e due i giocatori, con lo stesso ID ricavato da nomi e statistiche
    *  (uguali per entrambi: vengono dal MATCH_ENDED del server): il secondo invio trova il
    *  documento gia' creato e non lo duplica. Funziona anche se il compagno gioca dal .exe,
    *  che non invia niente. Una squadra che rifa' identiche kill, ace e rianimazioni non
@@ -615,13 +646,11 @@ export default class StatsScene extends Phaser.Scene {
     const [name, mate] = d.players.map((p) => String(p.name || "?").slice(0, 16)).sort();
     r.ranking = { mode: MODE.COOP, field: "teamKills", value: teamKills, player: { name, mate } };
     if (this.data_.submitted) return;
-    this.data_.submitted = true;
     const id = `coop_${hashText(`${name}\n${mate}`)}_${teamKills}_${wipes}_${revives}`;
-    sendScore(name, MODE.COOP, { mate, teamKills, wipes, revives }, { id, ranking: r.ranking });
+    this.pendingScore = () => sendScore(name, MODE.COOP, { mate, teamKills, wipes, revives }, { id, ranking: r.ranking });
   }
 
-  /** posizione in classifica: conta i giocatori con un record strettamente migliore, quindi
-   *  non serve aspettare l'invio */
+  /** posizione in classifica: conta i giocatori con un record strettamente migliore */
   async loadPosition({ mode, field, value, dir, then, player = { name: getProfile().name } }) {
     const pos = await getPosition(mode, field, value, dir, then, player);
     if (!this.sys.isActive()) return;
@@ -738,7 +767,7 @@ export default class StatsScene extends Phaser.Scene {
     // posizione in classifica (quando risponde Firestore) e bottoni a fine comparsa
     if (T >= this.revealEnd) {
       if (this.position) this.positionText.setAlpha(Math.min(1, this.positionText.alpha + dt * 4));
-      this.localNote?.setAlpha(Math.min(1, this.localNote.alpha + dt * 4));
+      this.rankNote.setAlpha(Math.min(1, this.rankNote.alpha + dt * 4));
       this.hintText?.setAlpha(Math.min(1, this.hintText.alpha + dt * 3));
       const a = clamp01((T - this.revealEnd) / 0.3);
       this.setButtonsAlpha(a);

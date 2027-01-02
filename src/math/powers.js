@@ -324,3 +324,33 @@ export function generatePowers(kind) {
   }
   return new PowerEquation(PowSide.make(k, "x", e, d), PowSide.number(value.mul(k).add(d)), Math.random() < 0.7);
 }
+
+// --- ondate di scheletri (PowersTowerScene.js; le ondate stanno in config/powersTower.js) ---
+
+/** equazione su misura: k·x^(p/q) + d = numero. spec: { p, q } esponente (q = indice della
+ *  radice), s: [min, max] soluzione (o sua radice q-esima), neg: soluzione negativa,
+ *  a: numeri possibili sommati alla x dentro la parentesi, (x + a)²;
+ *  k: coefficienti possibili (2, oppure [1, 2] = un mezzo), d: termini noti possibili */
+export function makePowers({ p = 1, q = 1, s, neg = false, a = [0], k = [1], d = [0] }) {
+  const coef = new Frac(...[pick(k)].flat());
+  let r;
+  let value;
+  do {
+    r = between(...s) * (neg ? -1 : 1);
+    value = new Frac(r ** p).mul(coef);   // x = r^q, quindi x^(p/q) = r^p
+  } while (!value.isInteger());
+  const known = new Frac(pick(d));
+  const inside = new Frac(pick(a));
+  const inner = inside.isZero() ? "x" : PowSide.make(ONE, "x", ONE, inside);
+  return new PowerEquation(PowSide.make(coef, inner, new Frac(p, q), known), PowSide.number(value.add(known)));
+}
+
+/** prossimo colpo della soluzione "a ritroso": via il termine noto, poi il coefficiente, poi
+ *  la radice (potenza), poi la potenza (radice). Serve ai test e alle partite simulate */
+export function nextShot({ side: { k, e, d } }) {
+  if (!d.isZero()) return [d.sign() > 0 ? Op.SUB : Op.ADD, Math.abs(d.num)];
+  if (k.num !== 1) return [Op.DIV, k.num];
+  if (k.den !== 1) return [Op.MUL, k.den];
+  if (e.den > 1) return [Op.POW, e.den];
+  return [Op.ROOT, PRIMES.find((n) => e.num % n === 0)];
+}

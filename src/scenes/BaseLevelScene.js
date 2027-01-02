@@ -233,6 +233,11 @@ export default class BaseLevelScene extends Phaser.Scene {
     this.run.coinsSpawned++;
   }
 
+  /** nemici toccati dal proiettile: tutti */
+  hitBy(b) {
+    return this.enemies.filter((e) => !e.solved && overlaps(b.rect, e.hitbox));
+  }
+
   /** proiettili: muri, bordi e nemici colpiti (level_base.py bullet_enemy_collision) */
   updateBullets(dt) {
     for (const b of this.bullets) {
@@ -243,8 +248,7 @@ export default class BaseLevelScene extends Phaser.Scene {
         continue;
       }
       let hit = false;
-      for (const e of this.enemies) {
-        if (e.solved || !overlaps(b.rect, e.hitbox)) continue;
+      for (const e of this.hitBy(b)) {
         e.takeValue(b.value, b.op);
         // colpi minimi per la precisione, coi proiettili posseduti ORA: un baule a meta'
         // stanza sblocca proiettili nuovi e il costo calcolato allo spawn sarebbe gonfiato

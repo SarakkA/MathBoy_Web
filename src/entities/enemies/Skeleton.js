@@ -13,8 +13,8 @@ const ANIMS = {
   rise: { row: 12, frames: 5, time: 0.14, single: true, reverse: true }, // la morte al contrario
 };
 const DIR_ROW = { down: 0, right: 1, left: 1, up: 2 };
-const FEET = 40;              // px dal bordo alto del frame ai piedi
-const HEAD = 19;              // px dai piedi alla cima della testa
+// feet: px dal bordo alto del frame ai piedi; head: px dai piedi alla cima della testa
+const LOOK = { sheet: "skeleton", cols: COLS, feet: 40, head: 19, anims: ANIMS };
 
 const SPEED = 42;             // px/s, il player ne fa 80
 const ATTACK_RANGE = 15;      // px tra i piedi per cominciare l'attacco
@@ -30,6 +30,9 @@ const CORPSE_TIME = 1.2;      // s del mucchietto d'ossa prima di sparire
  *  hitbox, takeValue, topRight, dead), cosi' i proiettili lo colpiscono senza codice in
  *  piu'. Risolta l'equazione crolla in un mucchietto d'ossa. */
 export default class Skeleton {
+  /** foglio e animazioni: Marcher.js li cambia per lo slime */
+  get look() { return LOOK; }
+
   constructor(scene, x, y, expr) {
     this.scene = scene;
     this.isSkeleton = true;
@@ -47,7 +50,8 @@ export default class Skeleton {
     this.hitDone = false;
     this.corpseT = 0;
 
-    this.sprite = scene.add.sprite(x, y - FEET, "skeleton", ANIMS.rise.row * COLS + ANIMS.rise.frames - 1).setOrigin(0.5, 0);
+    const { sheet, cols, feet, anims } = this.look;
+    this.sprite = scene.add.sprite(x, y - feet, sheet, anims.rise.row * cols + anims.rise.frames - 1).setOrigin(0.5, 0);
     this.text = new MathText(scene, x, y).setDepth(DEPTH.worldFx - 30).setAlpha(0);
     this.hitbox = new Phaser.Geom.Rectangle(-100, -100, 0, 0); // mentre esce da terra non si colpisce
     this.text.setValue(expr);
@@ -67,7 +71,7 @@ export default class Skeleton {
   }
 
   get textY() {
-    return this.y - HEAD - this.text.textH / 2 - 3;
+    return this.y - this.look.head - this.text.textH / 2 - 3;
   }
 
   takeValue(value, op) {
@@ -94,7 +98,7 @@ export default class Skeleton {
 
   /** target: piedi del player; alive: il player si puo' ancora colpire */
   update(dt, target, alive) {
-    const anim = ANIMS[this.state];
+    const anim = this.look.anims[this.state];
     this.frameT += dt;
     let ended = false;
     if (this.frameT >= anim.time) {
@@ -172,11 +176,12 @@ export default class Skeleton {
   }
 
   sync() {
-    const anim = ANIMS[this.state];
+    const { cols, feet, anims } = this.look;
+    const anim = anims[this.state];
     const f = anim.reverse ? anim.frames - 1 - this.frame : this.frame;
     const row = anim.row + (this.state === "death" || this.state === "rise" ? 0 : DIR_ROW[this.facing]);
-    this.sprite.setFrame(row * COLS + f).setFlipX(this.facing === "left" && anim.row !== 12);
-    this.sprite.setPosition(Math.round(this.x), Math.round(this.y - FEET)).setDepth(this.y);
+    this.sprite.setFrame(row * cols + f).setFlipX(this.facing === "left" && anim.row !== anims.death.row);
+    this.sprite.setPosition(Math.round(this.x), Math.round(this.y - feet)).setDepth(this.y);
     this.text.setPosition(Math.round(this.x), Math.round(this.textY));
 
     // colpibile sul corpo e sull'equazione (da sotto la formula fino ai piedi)

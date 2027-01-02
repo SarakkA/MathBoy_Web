@@ -3,7 +3,7 @@ import { WORLDS, STORY_ROW } from "../config/worlds.js";
 import { SKINS } from "../config/skins.js";
 import { t, setLanguage } from "../core/i18n.js";
 import { getProfile, isUnlocked, setPlayer, unlockAll, owns } from "../core/profile.js";
-import { IS_ITCH, ONLINE, VERSION, hasFeedback, openFeedback } from "../config/edition.js";
+import { IS_ITCH, RANKING, VERSION, hasFeedback, openFeedback } from "../config/edition.js";
 import { newRun } from "../core/run.js";
 import { shadowText } from "../core/utils.js";
 import MenuBackground, { MenuButton } from "../ui/menuBackground.js";
@@ -112,11 +112,11 @@ export default class MenuScene extends Phaser.Scene {
     // in basso al centro: Classifiche (sempre aperte) e Credits
     // (sul desktop accanto c'e' Esci, che nel browser non serve)
     const bottomY = H - BTN_H - 8;
-    // (versione itch: classifiche spente, e il modulo di feedback se c'e')
+    // (versione itch: anche il modulo di feedback, se c'e')
     const bottomX = rowX(hasFeedback() ? 3 : 2, 10);
     this.rankBtn = new MenuButton(this, bottomX, bottomY, BTN_W, BTN_H, t("menu.btn.leaderboards"), {
-      active: ONLINE,
-      onClick: () => (ONLINE ? this.goTo("Rank") : this.showError(t("web.wip"))),
+      active: RANKING,
+      onClick: () => (RANKING ? this.goTo("Rank") : this.showError(t("web.wip"))),
     });
     this.creditsBtn = new MenuButton(this, bottomX + BTN_W + 10, bottomY, BTN_W, BTN_H, t("menu.btn.credits"), {
       onClick: () => this.goTo("Credits"),
